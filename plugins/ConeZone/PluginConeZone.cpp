@@ -21,6 +21,22 @@
 
 START_NAMESPACE_DISTRHO
 
+// The convolution's tail decays into denormals in silence; flush them (SSE
+// FZ/DAZ, and the ARM cores run their default FTZ) before every block.
+#if defined(__SSE__) || defined(__SSE2__)
+# include <immintrin.h>
+# ifndef _IMMINTRIN_H_INCLUDED
+#  include <fxsrintrin.h>
+# endif
+static inline void avoidDenormals()
+{
+    _MM_SET_FLUSH_ZERO_MODE(_MM_FLUSH_ZERO_ON);
+    _MM_SET_DENORMALS_ZERO_MODE(_MM_DENORMALS_ZERO_ON);
+}
+#else
+static inline void avoidDenormals() {}
+#endif
+
 static_assert(preset_data::kParamCount == static_cast<unsigned>(kParamBypass),
               "presets/conezone.json parameter list does not match DistrhoPluginInfo.h");
 static_assert(static_cast<int>(conezone::kParamCount) == static_cast<int>(kParamCount),
@@ -219,6 +235,7 @@ protected:
     // ---- processing -------------------------------------------------------
     void run(const float** const inputs, float** const outputs, const uint32_t frames) override
     {
+        avoidDenormals();
         fEngine.setParams(fParams);
         fEngine.process(inputs[0], inputs[1], outputs[0], outputs[1], frames);
     }

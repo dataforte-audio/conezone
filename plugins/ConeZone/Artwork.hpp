@@ -419,14 +419,12 @@ inline void tag(cairo_t* cr, double cx, double cy, double w, double h,
          kLeft, true, "DejaVu Sans");
     text(cr, label, cx - w / 2 + 13.0, cy + 2.2, 7.0, kCream, kLeft, true, "DejaVu Sans");
 
-    // the loaded file name (desktop UI only)
+    // the loaded file name (desktop UI only; the modgui cannot know it)
     if (fileName != nullptr && fileName[0] != '\0') {
-        char buf[40];
-        std::snprintf(buf, sizeof(buf), "%s", fileName);
-        text(cr, buf, cx + 4.0, cy + 3.0, 6.2, { 0.16, 0.11, 0.04 }, kLeft, false,
-             "DejaVu Sans Mono", w - 22.0);
+        text(cr, fileName, cx - w / 2 + 40.0, cy + 2.8, 5.8, { 0.16, 0.11, 0.04 },
+             kLeft, false, "DejaVu Sans Mono", w - 46.0);
     } else {
-        text(cr, "load", cx + w / 2 - 11.0, cy + 2.6, 6.0, { 0.24, 0.17, 0.06 },
+        text(cr, "load", cx + w / 2 - 10.0, cy + 2.6, 6.0, { 0.24, 0.17, 0.06 },
              kRight, false, "DejaVu Sans", 18.0);
     }
 }
@@ -796,13 +794,13 @@ inline void draw(cairo_t* cr, const State& s, unsigned layers = kLayerAll)
             // repaint the tag's text zone and print the file name
             cairo_save(cr);
             cairo_new_path(cr);
-            cairo_rectangle(cr, t.x - t.w / 2 + 20.0, t.y - t.h / 2 + 1.5,
-                            t.w - 24.0, t.h - 3.0);
+            cairo_rectangle(cr, t.x - t.w / 2 + 38.0, t.y - t.h / 2 + 1.5,
+                            t.w - 42.0, t.h - 3.0);
             cairo_set_source_rgba(cr, 0.72, 0.62, 0.39, 0.98);
             cairo_fill(cr);
             cairo_restore(cr);
-            text(cr, s.fileName[i], t.x - t.w / 2 + 22.0, t.y + 2.6, 6.2,
-                 { 0.16, 0.11, 0.04 }, kLeft, false, "DejaVu Sans Mono", t.w - 26.0);
+            text(cr, s.fileName[i], t.x - t.w / 2 + 40.0, t.y + 2.8, 5.8,
+                 { 0.16, 0.11, 0.04 }, kLeft, false, "DejaVu Sans Mono", t.w - 46.0);
         }
     }
 }

@@ -88,6 +88,10 @@ protected:
                 slash = bslash;
 #endif
             fName[slot] = slash != nullptr ? slash + 1 : value;
+            // the tag is narrow: show the name without the extension
+            const size_t dot = fName[slot].rfind('.');
+            if (dot != std::string::npos && dot > 0)
+                fName[slot].erase(dot);
         }
         fState.fileName[slot] = fName[slot].empty() ? nullptr : fName[slot].c_str();
         repaint();
