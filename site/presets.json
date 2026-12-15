@@ -1,0 +1,106 @@
+[
+  {
+    "name": "Cab, centred - both mics, filters out of the way",
+    "values": {
+      "blend": 5,
+      "position": 5,
+      "lowcut": 0,
+      "highcut": 10,
+      "mix": 10,
+      "level": 0,
+      "input": 0
+    },
+    "source": "plugin default: an even blend of the two slots, no filtering"
+  },
+  {
+    "name": "Mic A only - one impulse, dead centre",
+    "values": {
+      "blend": 0,
+      "position": 5,
+      "lowcut": 0,
+      "highcut": 10,
+      "mix": 10,
+      "level": 0,
+      "input": 0
+    },
+    "source": "single-impulse use, the classic cab-sim setting"
+  },
+  {
+    "name": "Mic B only - the second impulse",
+    "values": {
+      "blend": 10,
+      "position": 5,
+      "lowcut": 0,
+      "highcut": 10,
+      "mix": 10,
+      "level": 0,
+      "input": 0
+    },
+    "source": "single-impulse use of slot B"
+  },
+  {
+    "name": "Two mics, hard left / right",
+    "values": {
+      "blend": 5,
+      "position": 10,
+      "lowcut": 0,
+      "highcut": 10,
+      "mix": 10,
+      "level": 0,
+      "input": 0
+    },
+    "source": "house setting: A and B placed at opposite sides of the field (narrow the blend or pull POSITION back for a closer pair)"
+  },
+  {
+    "name": "Tight bottom - 80 Hz low cut",
+    "values": {
+      "blend": 5,
+      "position": 5,
+      "lowcut": 4.6,
+      "highcut": 10,
+      "mix": 10,
+      "level": 0,
+      "input": 0
+    },
+    "source": "house setting: removes the cabinet's sub-bass for a busy mix"
+  },
+  {
+    "name": "Smooth top - 5 kHz low pass",
+    "values": {
+      "blend": 5,
+      "position": 5,
+      "lowcut": 0,
+      "highcut": 5.4,
+      "mix": 10,
+      "level": 0,
+      "input": 0
+    },
+    "source": "house setting: takes the fizz off a close-miked capture"
+  },
+  {
+    "name": "Parallel cab - 50/50 with the dry amp",
+    "values": {
+      "blend": 5,
+      "position": 5,
+      "lowcut": 0,
+      "highcut": 10,
+      "mix": 5,
+      "level": 0,
+      "input": 0
+    },
+    "source": "house setting: blends the cab with the unfiltered input"
+  },
+  {
+    "name": "Level match - 4 dB down",
+    "values": {
+      "blend": 5,
+      "position": 5,
+      "lowcut": 0,
+      "highcut": 10,
+      "mix": 10,
+      "level": -4,
+      "input": 0
+    },
+    "source": "house setting: sits a hot cabinet IR back into the mix"
+  }
+]

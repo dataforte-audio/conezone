@@ -1,0 +1,75 @@
+{
+  "$comment": "Source of truth for the Cone Zone presets. Edit this file and run 'make presets' to regenerate plugins/ConeZone/Presets.hpp (DPF programs, exported to LV2 presets.ttl/manifest.ttl and to VST3/CLAP). The parameter order below must match the Parameters enum in DistrhoPluginInfo.h (blend, position, lowcut, highcut, mix, level, input); program 0 must equal 'defaults'. input: 0 auto, 1 mono, 2 stereo. blend 0 = IR A only, 10 = IR B only. position 5 = both centred. lowcut 0 = off, else 20 Hz..400 Hz. highcut 10 = off, else 1 kHz..20 kHz. IR files are host state, not presets, so a preset only shapes whatever is loaded.",
+  "parameters": [
+    "blend",
+    "position",
+    "lowcut",
+    "highcut",
+    "mix",
+    "level",
+    "input"
+  ],
+  "integers": [
+    "input"
+  ],
+  "ranges": {
+    "blend": [0.0, 10.0],
+    "position": [0.0, 10.0],
+    "lowcut": [0.0, 10.0],
+    "highcut": [0.0, 10.0],
+    "mix": [0.0, 10.0],
+    "level": [-24.0, 12.0],
+    "input": [0.0, 2.0]
+  },
+  "defaults": {
+    "blend": 5.0,
+    "position": 5.0,
+    "lowcut": 0.0,
+    "highcut": 10.0,
+    "mix": 10.0,
+    "level": 0.0,
+    "input": 0.0
+  },
+  "presets": [
+    {
+      "name": "Cab, centred - both mics, filters out of the way",
+      "values": { "blend": 5.0, "position": 5.0, "lowcut": 0.0, "highcut": 10.0, "mix": 10.0, "level": 0.0, "input": 0.0 },
+      "source": "plugin default: an even blend of the two slots, no filtering"
+    },
+    {
+      "name": "Mic A only - one impulse, dead centre",
+      "values": { "blend": 0.0, "position": 5.0, "lowcut": 0.0, "highcut": 10.0, "mix": 10.0, "level": 0.0, "input": 0.0 },
+      "source": "single-impulse use, the classic cab-sim setting"
+    },
+    {
+      "name": "Mic B only - the second impulse",
+      "values": { "blend": 10.0, "position": 5.0, "lowcut": 0.0, "highcut": 10.0, "mix": 10.0, "level": 0.0, "input": 0.0 },
+      "source": "single-impulse use of slot B"
+    },
+    {
+      "name": "Two mics, hard left / right",
+      "values": { "blend": 5.0, "position": 10.0, "lowcut": 0.0, "highcut": 10.0, "mix": 10.0, "level": 0.0, "input": 0.0 },
+      "source": "house setting: A and B placed at opposite sides of the field (narrow the blend or pull POSITION back for a closer pair)"
+    },
+    {
+      "name": "Tight bottom - 80 Hz low cut",
+      "values": { "blend": 5.0, "position": 5.0, "lowcut": 4.6, "highcut": 10.0, "mix": 10.0, "level": 0.0, "input": 0.0 },
+      "source": "house setting: removes the cabinet's sub-bass for a busy mix"
+    },
+    {
+      "name": "Smooth top - 5 kHz low pass",
+      "values": { "blend": 5.0, "position": 5.0, "lowcut": 0.0, "highcut": 5.4, "mix": 10.0, "level": 0.0, "input": 0.0 },
+      "source": "house setting: takes the fizz off a close-miked capture"
+    },
+    {
+      "name": "Parallel cab - 50/50 with the dry amp",
+      "values": { "blend": 5.0, "position": 5.0, "lowcut": 0.0, "highcut": 10.0, "mix": 5.0, "level": 0.0, "input": 0.0 },
+      "source": "house setting: blends the cab with the unfiltered input"
+    },
+    {
+      "name": "Level match - 4 dB down",
+      "values": { "blend": 5.0, "position": 5.0, "lowcut": 0.0, "highcut": 10.0, "mix": 10.0, "level": -4.0, "input": 0.0 },
+      "source": "house setting: sits a hot cabinet IR back into the mix"
+    }
+  ]
+}

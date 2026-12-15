@@ -1,0 +1,27 @@
+name: site
+
+# Validates the website fragment in site/ and checks that it still matches the
+# artwork and preset source it was generated from. A push that changes the page,
+# the presets or the artwork must keep them in sync.
+on:
+  push:
+    paths:
+      - 'site/**'
+      - 'presets/**'
+      - 'plugins/ConeZone/Artwork.hpp'
+      - 'tools/render_modgui.cpp'
+      - 'tools/gen_site.py'
+      - 'Makefile'
+  pull_request:
+    paths:
+      - 'site/**'
+      - 'presets/**'
+      - 'plugins/ConeZone/Artwork.hpp'
+      - 'tools/render_modgui.cpp'
+      - 'tools/gen_site.py'
+      - 'Makefile'
+  workflow_dispatch:
+
+jobs:
+  validate:
+    uses: dataforte-audio/site-spec/.github/workflows/validate-site.yml@v1
