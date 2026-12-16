@@ -56,7 +56,7 @@ constexpr RGB kClothLo  { 0.075, 0.072, 0.070 };
 constexpr RGB kAmber    { 1.00, 0.70, 0.26 };
 
 // ---- control layout --------------------------------------------------
-enum Kind { kKnob, kSelector, kFootswitch };
+enum Kind { kKnob, kSlider, kFootswitch };
 
 struct Control {
     int    param;      // DPF parameter index
@@ -68,26 +68,31 @@ struct Control {
 };
 
 // parameter indices (mirrors DistrhoPluginInfo.h / conezone::Param)
-enum { P_BLEND, P_POSITION, P_LOWCUT, P_HIGHCUT, P_MIX, P_LEVEL, P_INPUT,
-       P_BYPASS, P_COUNT };
+enum { P_BLEND, P_LOWCUT, P_HIGHCUT, P_MIX, P_LEVEL, P_BYPASS, P_COUNT };
 
 // Positions are snapped so that every modgui element (centre minus half its
 // film box) lands on a whole CSS pixel (1.25 design units): browsers place
 // backgrounds at fractional offsets with sub-pixel blur otherwise.
 // tools/render_modgui.cpp refuses to generate fractional positions.
-constexpr double KNOB_R = 24.0;
-// Two rows, the second offset by half a step: every label sits in the gap
-// between the knobs of the other row, directly over its own knob.
-constexpr double KX[6]   = {  50.0, 137.5, 225.0,      // BLEND / POSITION / MIX
-                              93.75, 181.25, 268.75 }; // LOW CUT / HIGH CUT / LEVEL
-constexpr double KROW[6] = { 378.75, 378.75, 378.75,
-                             450.0, 450.0, 450.0 };
-constexpr double ROW1_LABEL_Y = 347.5, ROW2_LABEL_Y = 418.75;
+// One row of four knobs, with the pair's horizontal slider above them (under
+// the cones): slider left = the IR 2 end, right = the IR 1 end.
+constexpr double KNOB_R = 22.0;
+constexpr double KX[4] = { 45.0, 121.25, 197.5, 273.75 };
+constexpr double KROW = 410.0;
+constexpr double KNOB_LABEL_Y = 380.0;
 
-// Bottom row of the case: pilot jewel, bypass switch, INPUT selector
-constexpr double FOOT_X = 160.0, FOOT_Y = 522.5;
-constexpr double LED_X = 100.0, LED_Y = 522.5;
-constexpr double IN_X = 220.0, IN_Y = 522.5;
+constexpr double SLIDER_X = 160.0, SLIDER_Y = 287.5;
+constexpr double SLIDER_BEZEL_W = 236.0, SLIDER_BEZEL_H = 32.0;
+constexpr double SLIDER_TRACK_W = 208.0;                      // the handle's travel
+constexpr double SLIDER_BOX_W = 240.0, SLIDER_BOX_H = 40.0;   // modgui film box
+
+// Bottom rail of the case: pilot jewel + bypass switch
+constexpr double FOOT_X = 160.0, FOOT_Y = 507.5;
+constexpr double LED_X = 160.0, LED_Y = 465.0;
+
+// the steel plate is only as tall as the knob row
+constexpr double PLATE_X = 20.0, PLATE_Y = 364.0;
+constexpr double PLATE_W = 320.0 - 40.0, PLATE_H = 86.0;
 
 // IR tags (not parameters: they open a file dialog)
 struct Tag {
@@ -96,24 +101,22 @@ struct Tag {
     double x, y, w, h;
 };
 constexpr Tag kTags[2] = {
-    { "ir_a", "IR A",  88.0, 296.0, 104.0, 30.0 },
-    { "ir_b", "IR B", 232.0, 296.0, 104.0, 30.0 },
+    { "ir_a", "IR 1",  88.0, 330.0, 104.0, 30.0 },
+    { "ir_b", "IR 2", 232.0, 330.0, 104.0, 30.0 },
 };
 
 constexpr Control kControls[] = {
-    { P_BLEND,    kKnob,       KX[0], KROW[0], KNOB_R, 0, 0,   0, 10 },
-    { P_POSITION, kKnob,       KX[1], KROW[1], KNOB_R, 0, 0,   0, 10 },
-    { P_MIX,      kKnob,       KX[2], KROW[2], KNOB_R, 0, 0,   0, 10 },
-    { P_LOWCUT,   kKnob,       KX[3], KROW[3], KNOB_R, 0, 0,   0, 10 },
-    { P_HIGHCUT,  kKnob,       KX[4], KROW[4], KNOB_R, 0, 0,   0, 10 },
-    { P_LEVEL,    kKnob,       KX[5], KROW[5], KNOB_R, 0, 0, -24, 12 },
-    { P_INPUT,    kSelector,   IN_X, IN_Y,  12.0,  0, 0,   0, 2 },
-    { P_BYPASS,   kFootswitch, FOOT_X, FOOT_Y, 18.0, 0, 0, 0, 1 },
+    { P_BLEND,  kSlider,     SLIDER_X, SLIDER_Y, 0, SLIDER_BOX_W, SLIDER_BOX_H, 0, 10 },
+    { P_LOWCUT, kKnob,       KX[0], KROW, KNOB_R, 0, 0,   0, 10 },
+    { P_HIGHCUT,kKnob,       KX[1], KROW, KNOB_R, 0, 0,   0, 10 },
+    { P_MIX,    kKnob,       KX[2], KROW, KNOB_R, 0, 0,   0, 10 },
+    { P_LEVEL,  kKnob,       KX[3], KROW, KNOB_R, 0, 0, -24, 12 },
+    { P_BYPASS, kFootswitch, FOOT_X, FOOT_Y, 18.0, 0, 0, 0, 1 },
 };
 constexpr int kNumControls = sizeof(kControls) / sizeof(kControls[0]);
 
 struct State {
-    float value[P_COUNT] = { 5.0f, 5.0f, 0.0f, 10.0f, 10.0f, 0.0f, 0.0f, 0.0f };
+    float value[P_COUNT] = { 5.0f, 0.0f, 10.0f, 10.0f, 0.0f, 0.0f };
     // The desktop UI fills these with the loaded IR file names; the modgui
     // renderer leaves them null and the tags print only their labels.
     const char* fileName[2] = { nullptr, nullptr };
@@ -520,45 +523,80 @@ inline void knob(cairo_t* cr, double cx, double cy, double r, double norm)
     cairo_new_path(cr);
 }
 
-// three-position slide switch (A / M / S)
-inline void slide_switch(cairo_t* cr, double cx, double cy, int pos)
+// Horizontal slide control for the pair, on its own steel bezel: norm 0 puts
+// the handle at the IR 2 end (left), norm 1 at the IR 1 end (right).
+inline void slider(cairo_t* cr, double cx, double cy, double norm)
 {
-    const double w = 34.0, h = 14.0;
-    rounded_rect(cr, cx - w / 2, cy - h / 2, w, h, 2.0, 2.0, 2.0, 2.0);
-    vgrad(cr, cy - h / 2, cy + h / 2,
-          { { 0.0, { 0.20, 0.20, 0.21 } }, { 1.0, { 0.05, 0.05, 0.06 } } });
-    rounded_rect(cr, cx - w / 2, cy - h / 2, w, h, 2.0, 2.0, 2.0, 2.0);
-    set(cr, { 0.62, 0.62, 0.60 }, 0.6);
-    cairo_set_line_width(cr, 0.8);
-    cairo_stroke(cr);
+    const double w = SLIDER_BEZEL_W, h = SLIDER_BEZEL_H;
+    const double half = w / 2, halfTrack = SLIDER_TRACK_W / 2;
 
-    // track notches
-    for (int i = 0; i < 3; ++i) {
-        const double t = -1.0 + i;
-        cairo_new_path(cr);
-        cairo_arc(cr, cx + t * 10.0, cy, 1.0, 0, 2 * M_PI);
-        set(cr, { 0.75, 0.75, 0.72 }, 0.5);
+    // a soft shadow on the cloth
+    for (int i = 4; i >= 1; --i) {
+        rounded_rect(cr, cx - half - i * 0.7, cy - h / 2 + 2.0 - i * 0.5,
+                     w + i * 1.4, h + i, 4.0 + i, 4.0 + i, 4.0 + i, 4.0 + i);
+        set(cr, { 0, 0, 0 }, 0.05);
         cairo_fill(cr);
     }
 
-    const double tx = cx + (pos - 1) * 10.0;
-    const double tw = 11.0, th = 9.0;
-    cairo_pattern_t* g = cairo_pattern_create_linear(tx - tw / 2, cy - th / 2,
-                                                     tx + tw / 2, cy + th / 2);
-    cairo_pattern_add_color_stop_rgb(g, 0, 0.95, 0.95, 0.93);
-    cairo_pattern_add_color_stop_rgb(g, 1, 0.52, 0.52, 0.51);
-    rounded_rect(cr, tx - tw / 2, cy - th / 2, tw, th, 2, 2, 2, 2);
-    cairo_set_source(cr, g);
-    cairo_fill(cr);
-    cairo_pattern_destroy(g);
-    cairo_set_source_rgba(cr, 0, 0, 0, 0.45);
-    cairo_set_line_width(cr, 0.8);
-    for (int i = 0; i < 3; ++i) {
-        const double lx = tx - tw / 2 + 3.5 + i * 2.5;
-        cairo_move_to(cr, lx, cy - th / 2 + 2);
-        cairo_line_to(cr, lx, cy + th / 2 - 2);
+    // bezel, the same brushed steel as the control plate
+    rounded_rect(cr, cx - half, cy - h / 2, w, h, 4, 4, 4, 4);
+    vgrad(cr, cy - h / 2, cy + h / 2,
+          { { 0.0, kSteelTop }, { 0.45, kSteel }, { 1.0, kSteelBot } });
+    cairo_save(cr);
+    rounded_rect(cr, cx - half, cy - h / 2, w, h, 4, 4, 4, 4);
+    cairo_clip(cr);
+    for (double yy = cy - h / 2; yy < cy + h / 2; yy += 1.6) {
+        cairo_new_path(cr);
+        cairo_move_to(cr, cx - half, yy);
+        cairo_line_to(cr, cx + half, yy);
+        set(cr, { 1, 1, 1 }, 0.035);
+        cairo_set_line_width(cr, 0.5);
+        cairo_stroke(cr);
     }
+    cairo_restore(cr);
+    rounded_rect(cr, cx - half, cy - h / 2, w, h, 4, 4, 4, 4);
+    set(cr, { 0.15, 0.15, 0.16 }, 0.55);
+    cairo_set_line_width(cr, 1.0);
     cairo_stroke(cr);
+    cairo_new_path(cr);
+
+    // recessed slot
+    rounded_rect(cr, cx - halfTrack - 6.0, cy - 5.0, SLIDER_TRACK_W + 12.0, 10.0,
+                 5.0, 5.0, 5.0, 5.0);
+    vgrad(cr, cy - 5.0, cy + 5.0, { { 0.0, { 0.12, 0.12, 0.13 } },
+                                    { 1.0, { 0.34, 0.34, 0.35 } } });
+    // centre mark
+    cairo_new_path(cr);
+    cairo_move_to(cr, cx, cy - 9.0);
+    cairo_line_to(cr, cx, cy + 9.0);
+    set(cr, { 0.15, 0.15, 0.16 }, 0.55);
+    cairo_set_line_width(cr, 0.9);
+    cairo_stroke(cr);
+
+    // end legends (IR 2 on the left, IR 1 on the right)
+    text(cr, "2", cx - half + 12.0, cy + 2.6, 6.0, { 0.17, 0.17, 0.18 }, kCenter, true,
+         "DejaVu Sans", 0.0);
+    text(cr, "1", cx + half - 12.0, cy + 2.6, 6.0, { 0.17, 0.17, 0.18 }, kCenter, true,
+         "DejaVu Sans", 0.0);
+
+    // the handle
+    const double hx = cx - halfTrack + norm * SLIDER_TRACK_W;
+    cairo_new_path(cr);
+    rounded_rect(cr, hx - 9.0, cy - 13.0, 18.0, 26.0, 3.0, 3.0, 3.0, 3.0);
+    radial_fill(cr, hx - 3.0, cy - 5.0, 2.0, 20.0,
+                { 0.30, 0.30, 0.31 }, 1.0, { 0.055, 0.055, 0.06 }, 1.0);
+    rounded_rect(cr, hx - 9.0, cy - 13.0, 18.0, 26.0, 3.0, 3.0, 3.0, 3.0);
+    set(cr, { 0.0, 0.0, 0.0 }, 0.55);
+    cairo_set_line_width(cr, 0.8);
+    cairo_stroke(cr);
+    cairo_new_path(cr);
+    cairo_move_to(cr, hx, cy - 8.0);
+    cairo_line_to(cr, hx, cy + 8.0);
+    set(cr, kCream, 0.9);
+    cairo_set_line_width(cr, 1.6);
+    cairo_set_line_cap(cr, CAIRO_LINE_CAP_ROUND);
+    cairo_stroke(cr);
+    cairo_set_line_cap(cr, CAIRO_LINE_CAP_BUTT);
     cairo_new_path(cr);
 }
 
@@ -638,9 +676,9 @@ inline void lamp(cairo_t* cr, double cx, double cy, bool lit)
 
 // ---- layers ----------------------------------------------------------
 enum Layer {
-    kLayerBody    = 1 << 0,   // cab, plates, print, tags, lamp bezel, footswitch
-    kLayerKnobs   = 1 << 1,   // six knobs, all the same strip
-    kLayerSwitch  = 1 << 2,
+    kLayerBody    = 1 << 0,   // cab, plates, print, tags, footswitch
+    kLayerSlider  = 1 << 1,   // the BLEND slider (bezel, track, handle)
+    kLayerKnobs   = 1 << 2,   // the four knobs, all the same strip
     kLayerLamp    = 1 << 3,
     kLayerNames   = 1 << 4,   // IR file names (desktop UI only)
     kLayerAll     = 0xff
@@ -686,21 +724,21 @@ inline void draw(cairo_t* cr, const State& s, unsigned layers = kLayerAll)
         // grille opening (the baffle): flush to the cabinet's top edge and
         // down behind the control plate
         cairo_new_path(cr);
-        rounded_rect(cr, 12, 8, W - 24, 336, 4, 4, 4, 4);
-        cloth(cr, 12, 8, W - 24, 336);
+        rounded_rect(cr, 12, 8, W - 24, 358, 4, 4, 4, 4);
+        cloth(cr, 12, 8, W - 24, 358);
 
         // the two cones, seen through the cloth (the baffle's centre brace is
         // behind the cloth and invisible on a real cabinet, so it is not drawn)
-        cone(cr, 84.0, 200.0, 62.0, 1.0);
-        cone(cr, 236.0, 200.0, 62.0, 1.0);
+        cone(cr, 84.0, 186.0, 62.0, 1.0);
+        cone(cr, 236.0, 186.0, 62.0, 1.0);
 
         // baffle frame shadow and piping
         cairo_new_path(cr);
-        rounded_rect(cr, 12, 8, W - 24, 336, 4, 4, 4, 4);
+        rounded_rect(cr, 12, 8, W - 24, 358, 4, 4, 4, 4);
         set(cr, { 0, 0, 0 }, 0.55);
         cairo_set_line_width(cr, 3.0);
         cairo_stroke(cr);
-        rounded_rect(cr, 10.5, 6.5, W - 21, 339, 5, 5, 5, 5);
+        rounded_rect(cr, 10.5, 6.5, W - 21, 361, 5, 5, 5, 5);
         set(cr, kGold, 0.28);
         cairo_set_line_width(cr, 1.0);
         cairo_stroke(cr);
@@ -708,6 +746,11 @@ inline void draw(cairo_t* cr, const State& s, unsigned layers = kLayerAll)
 
         // the cabinet's logo plate, riveted to the cloth
         logo(cr, W / 2, 64.0, 166.0, 44.0);
+
+        // the pair's slider sits under the cones: caption here, the slider
+        // itself is a control layer (the modgui animates it)
+        text_outlined(cr, "BLEND", SLIDER_X, SLIDER_Y - 26.0, 7.0, kCream,
+                      { 0.06, 0.06, 0.07 }, "DejaVu Sans Condensed");
 
         // IR tags
         for (const Tag& t : kTags)
@@ -717,40 +760,30 @@ inline void draw(cairo_t* cr, const State& s, unsigned layers = kLayerAll)
         // on the cloth first
         for (int i = 5; i >= 1; --i) {
             cairo_new_path(cr);
-            rounded_rect(cr, 20.0 - i * 0.8, 332.0 - i * 0.6 + 2.0,
-                         W - 40.0 + i * 1.6, 154.0 + i * 1.2, 6.0 + i, 6.0 + i, 6.0 + i, 6.0 + i);
+            rounded_rect(cr, PLATE_X - i * 0.8, PLATE_Y - i * 0.6 + 2.0,
+                         PLATE_W + i * 1.6, PLATE_H + i * 1.2, 6.0 + i, 6.0 + i, 6.0 + i, 6.0 + i);
             set(cr, { 0, 0, 0 }, 0.055);
             cairo_fill(cr);
         }
-        plate(cr, 20.0, 332.0, W - 40.0, 154.0, 6.0);
+        plate(cr, PLATE_X, PLATE_Y, PLATE_W, PLATE_H, 6.0);
 
-        static const char* const labels[6] = { "BLEND", "POSITION", "MIX",
-                                               "LO", "HI", "LEVEL" };
-        for (int i = 0; i < 6; ++i) {
-            const Control& c = kControls[i];
-            const double ly = (i < 3) ? ROW1_LABEL_Y : ROW2_LABEL_Y;
-            text(cr, labels[i], c.x, ly + 2.0, 7.2, { 0.17, 0.17, 0.18 }, kCenter, true,
-                 "DejaVu Sans Condensed", 72.0);
+        static const char* const labels[4] = { "LO", "HI", "MIX", "LEVEL" };
+        for (int i = 0; i < 4; ++i) {
+            const Control& c = kControls[i + 1];        // kControls[0] is the slider
+            text(cr, labels[i], c.x, KNOB_LABEL_Y + 2.0, 7.2, { 0.17, 0.17, 0.18 },
+                 kCenter, true, "DejaVu Sans Condensed", 60.0);
             ticks(cr, c.x, c.y, KNOB_R, { 0.16, 0.16, 0.17 }, 11, 0.75);
         }
 
         // the two filters show their frequency at the ends of the arc
-        arc_label(cr, kControls[3].x, kControls[3].y, KNOB_R, 0.0, "20",
-                  { 0.18, 0.18, 0.19 }, 5.2);
-        arc_label(cr, kControls[3].x, kControls[3].y, KNOB_R, 1.0, "400 Hz",
-                  { 0.18, 0.18, 0.19 }, 5.2);
-        arc_label(cr, kControls[4].x, kControls[4].y, KNOB_R, 0.0, "1k",
-                  { 0.18, 0.18, 0.19 }, 5.2);
-        arc_label(cr, kControls[4].x, kControls[4].y, KNOB_R, 1.0, "20 kHz",
-                  { 0.18, 0.18, 0.19 }, 5.2);
-
-        // INPUT caption and legends (bottom row of the case)
-        text(cr, "INPUT", IN_X, IN_Y - 13.0, 6.2, kCream, kCenter, true,
-             "DejaVu Sans Condensed", 44.0);
-        static const char* const in_leg[3] = { "A", "M", "S" };
-        for (int i = 0; i < 3; ++i)
-            text(cr, in_leg[i], IN_X + (i - 1) * 10.0, IN_Y + 13.0, 5.6,
-                 kCream, kCenter, true, "DejaVu Sans", 10.0);
+        arc_label(cr, kControls[1].x, kControls[1].y, KNOB_R, 0.0, "20",
+                  { 0.18, 0.18, 0.19 }, 4.8);
+        arc_label(cr, kControls[1].x, kControls[1].y, KNOB_R, 1.0, "400 Hz",
+                  { 0.18, 0.18, 0.19 }, 4.8);
+        arc_label(cr, kControls[2].x, kControls[2].y, KNOB_R, 0.0, "1k",
+                  { 0.18, 0.18, 0.19 }, 4.8);
+        arc_label(cr, kControls[2].x, kControls[2].y, KNOB_R, 1.0, "20 kHz",
+                  { 0.18, 0.18, 0.19 }, 4.8);
 
         // footswitch
         footswitch(cr, FOOT_X, FOOT_Y);
@@ -774,14 +807,16 @@ inline void draw(cairo_t* cr, const State& s, unsigned layers = kLayerAll)
         cairo_stroke(cr);
     }
 
+    if (layers & kLayerSlider) {
+        const Control& c = kControls[0];
+        slider(cr, c.x, c.y, norm(s, c.param));
+    }
+
     if (layers & kLayerKnobs)
-        for (int i = 0; i < 6; ++i) {
+        for (int i = 1; i < 5; ++i) {
             const Control& c = kControls[i];
             knob(cr, c.x, c.y, c.r, norm(s, c.param));
         }
-
-    if (layers & kLayerSwitch)
-        slide_switch(cr, IN_X, IN_Y, int(s.value[P_INPUT] + 0.5f));
 
     if (layers & kLayerLamp)
         lamp(cr, LED_X, LED_Y, s.value[P_BYPASS] < 0.5f);

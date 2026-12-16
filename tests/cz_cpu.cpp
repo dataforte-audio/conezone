@@ -79,7 +79,7 @@ int main()
         std::printf("cannot load the test IRs: %s\n", err.c_str());
         return 1;
     }
-    float p[kParamCount] = { 5.0f, 10.0f, 4.0f, 7.0f, 10.0f, 0.0f, 1.0f, 0.0f };
+    float p[kParamCount] = { 5.0f, 4.0f, 7.0f, 10.0f, 0.0f, 0.0f };
     engine.setParams(p);
     engine.reset();
 

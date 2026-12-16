@@ -97,13 +97,13 @@ struct Rig {
     {
         engine.prepare(sr, 4096);
         engine.reset();
-        float p[kParamCount] = { 5.0f, 5.0f, 0.0f, 10.0f, 10.0f, 0.0f, 0.0f, 0.0f };
+        float p[kParamCount] = { 5.0f, 0.0f, 10.0f, 10.0f, 0.0f, 0.0f };
         engine.setParams(p);
     }
-    void params(float blend, float position, float low, float high, float mix,
-                float level, float input = 0.0f, float bypass = 0.0f)
+    void params(float blend, float low, float high, float mix, float level,
+                float bypass = 0.0f)
     {
-        float p[kParamCount] = { blend, position, low, high, mix, level, input, bypass };
+        float p[kParamCount] = { blend, low, high, mix, level, bypass };
         engine.setParams(p);
         // start at the target values instead of waiting for the 15 ms ramp
         engine.reset();
@@ -116,8 +116,17 @@ struct Rig {
         r.assign(in.size(), 0.0f);
         for (size_t i = 0; i < in.size(); i += block) {
             const uint32_t n = uint32_t(std::min<size_t>(block, in.size() - i));
-            engine.process(in.data() + i, in.data() + i, l.data() + i, r.data() + i, n);
+            engine.process(in.data() + i, nullptr, l.data() + i, r.data() + i, n);
         }
+    }
+    // let the AUTO input detector see a live right channel (it latches on the
+    // first block that carries signal there), then clear the convolution
+    void primeStereo()
+    {
+        std::vector<float> a(64, 0.01f), b(64, 0.01f), l(64), r(64);
+        b[0] = 0.02f;
+        engine.process(a.data(), b.data(), l.data(), r.data(), 64);
+        engine.reset();
     }
     void runStereo(const std::vector<float>& a, const std::vector<float>& b,
                    std::vector<float>& l, std::vector<float>& r, uint32_t block = 256)
@@ -190,8 +199,8 @@ static void testImpulseResponse()
     std::vector<float> l, r;
     rig.runMono(impulse(size_t(taps) + 512), l, r);
 
-    // one IR at position 5 (centre): each output is the IR at 1/sqrt(2)
-    const float g = 0.70710678f;
+    // a mono source with one IR loaded: both outputs are the IR at unity
+    const float g = 1.0f;
     float errL = 0.0f, errR = 0.0f;
     for (int i = 0; i < taps; ++i) {
         errL = std::max(errL, std::fabs(l[size_t(i)] - g * h[size_t(i)]));
@@ -227,8 +236,8 @@ static void testMonoToStereo()
 
 static void testStereoInput()
 {
-    // IR A on channel 0, IR B on channel 1, both centred: L must be A*inL,
-    // R must be B*inR (mono sources are handled separately)
+    // a stereo source: in the middle IR 1 takes the left input and IR 2 the
+    // right one; leaving the middle blends the far impulse onto the near side
     std::vector<float> ha(512, 0.0f), hb(512, 0.0f);
     ha[3] = 1.0f;
     hb[7] = 1.0f;
@@ -239,29 +248,43 @@ static void testStereoInput()
     std::string err;
     rig.engine.loadIR(0, pa.c_str(), err);
     rig.engine.loadIR(1, pb.c_str(), err);
-    rig.params(0.0f, 5.0f, 0.0f, 10.0f, 10.0f, 0.0f, 2.0f);   // stereo, blend = A
 
     const size_t n = 512;
     std::vector<float> a = impulse(n), b = impulse(n);
     std::vector<float> l, r;
-    rig.runStereo(a, b, l, r);
-    CHECK(std::fabs(l[3] - 0.70710678f) < 1e-5f, "L did not get IR A: %g", double(l[3]));
-    CHECK(std::fabs(r[3] - 0.70710678f) < 1e-5f, "R did not get IR A (blend = A only)");
-    CHECK(std::fabs(l[7]) < 1e-6f, "B leaked into L");
-    CHECK(std::fabs(r[7]) < 1e-6f, "B leaked into R");
 
-    rig.params(10.0f, 5.0f, 0.0f, 10.0f, 10.0f, 0.0f, 2.0f);  // blend = B
+    rig.primeStereo();
+    rig.params(5.0f, 0.0f, 10.0f, 10.0f, 0.0f);
+    rig.runStereo(a, b, l, r);
+    CHECK(std::fabs(l[3] - 1.0f) < 1e-5f, "stereo centre: IR 1 on the left (%g)", double(l[3]));
+    CHECK(std::fabs(r[7] - 1.0f) < 1e-5f, "stereo centre: IR 2 on the right (%g)", double(r[7]));
+    CHECK(std::fabs(l[7]) < 1e-6f, "stereo centre: IR 2 is not in the left");
+    CHECK(std::fabs(r[3]) < 1e-6f, "stereo centre: IR 1 is not in the right");
+
+    rig.params(10.0f, 0.0f, 10.0f, 10.0f, 0.0f);      // IR 1 end
     rig.engine.reset();
     rig.runStereo(a, b, l, r);
-    CHECK(std::fabs(l[7] - 0.70710678f) < 1e-5f, "L did not get IR B: %g", double(l[7]));
-    CHECK(std::fabs(r[3]) < 1e-6f, "A leaked into R");
+    CHECK(std::fabs(l[3] - 1.0f) < 1e-5f && std::fabs(r[3] - 1.0f) < 1e-5f,
+          "IR 1 end: IR 1 in both outputs");
+    CHECK(std::fabs(l[7]) < 1e-6f && std::fabs(r[7] - 1.0f) < 1e-5f,
+          "IR 1 end: IR 2 stays on the right");
+
+    rig.params(0.0f, 0.0f, 10.0f, 10.0f, 0.0f);       // IR 2 end
+    rig.engine.reset();
+    rig.runStereo(a, b, l, r);
+    CHECK(std::fabs(l[3] - 1.0f) < 1e-5f && std::fabs(r[3]) < 1e-6f,
+          "IR 2 end: IR 1 stays on the left");
+    CHECK(std::fabs(l[7] - 1.0f) < 1e-5f && std::fabs(r[7] - 1.0f) < 1e-5f,
+          "IR 2 end: IR 2 in both outputs");
 }
 
-static void testBlendAndPosition()
+static void testBlend()
 {
+    // a mono source with two IRs: the slider is a blend and both outputs are
+    // the same signal
     std::vector<float> ha(256, 0.0f), hb(256, 0.0f);
     ha[0] = 1.0f;
-    hb[0] = 1.0f;
+    hb[0] = 0.5f;
     const std::string pa = writeWav("blA", &ha, 1, 48000);
     const std::string pb = writeWav("blB", &hb, 1, 48000);
 
@@ -272,28 +295,24 @@ static void testBlendAndPosition()
 
     std::vector<float> l, r;
 
-    // both IRs are an impulse at 0, so the output level is the weight sum
-    rig.params(5.0f, 5.0f, 0.0f, 10.0f, 10.0f, 0.0f);
+    rig.params(5.0f, 0.0f, 10.0f, 10.0f, 0.0f);
     rig.runMono(impulse(64), l, r);
-    CHECK(std::fabs(l[0] - 0.70710678f) < 1e-5f, "centre blend level %g", double(l[0]));
+    CHECK(std::fabs(l[0] - 0.75f) < 1e-5f, "mono blend in the middle: %g", double(l[0]));
+    CHECK(std::fabs(l[0] - r[0]) < 1e-6f, "mono blend is the same on both outputs");
 
-    // position 10: A hard left, B hard right, blend = 5
-    rig.params(5.0f, 10.0f, 0.0f, 10.0f, 10.0f, 0.0f);
+    rig.params(10.0f, 0.0f, 10.0f, 10.0f, 0.0f);       // IR 1 end
     rig.runMono(impulse(64), l, r);
-    CHECK(std::fabs(l[0] - 0.5f) < 1e-5f, "position 10 L %g", double(l[0]));
-    CHECK(std::fabs(r[0] - 0.5f) < 1e-5f, "position 10 R %g", double(r[0]));
+    CHECK(std::fabs(l[0] - 1.0f) < 1e-5f, "IR 1 end: %g", double(l[0]));
 
-    // single IR at position 10: hard left, full level
+    rig.params(0.0f, 0.0f, 10.0f, 10.0f, 0.0f);        // IR 2 end
+    rig.runMono(impulse(64), l, r);
+    CHECK(std::fabs(l[0] - 0.5f) < 1e-5f, "IR 2 end: %g", double(l[0]));
+
+    // one slot empty: the loaded one plays at full level at any setting
     rig.engine.unloadIR(1);
-    rig.params(5.0f, 10.0f, 0.0f, 10.0f, 10.0f, 0.0f);
+    rig.params(0.0f, 0.0f, 10.0f, 10.0f, 0.0f);
     rig.runMono(impulse(64), l, r);
-    CHECK(std::fabs(l[0] - 1.0f) < 1e-5f, "single IR hard left L %g", double(l[0]));
-    CHECK(std::fabs(r[0]) < 1e-5f, "single IR hard left R %g", double(r[0]));
-
-    // single IR at position 10, blend 10 (B empty) must still sound
-    rig.params(10.0f, 10.0f, 0.0f, 10.0f, 10.0f, 0.0f);
-    rig.runMono(impulse(64), l, r);
-    CHECK(std::fabs(l[0] - 1.0f) < 1e-5f, "empty B slot silenced the plugin");
+    CHECK(std::fabs(l[0] - 1.0f) < 1e-5f, "empty slot 2 silenced the plugin");
 }
 
 static void testFilters()
@@ -309,7 +328,7 @@ static void testFilters()
     // amplitude response of a sine through the low cut and the high cut
     // (RMS ratio: phase blind, so the filters' phase shift does not matter)
     auto gainAt = [&](float freq, float low, float high) {
-        rig.params(5.0f, 5.0f, low, high, 10.0f, 0.0f, 1.0f);   // mono input
+        rig.params(5.0f, low, high, 10.0f, 0.0f);
         const int n = 24000;
         std::vector<float> in(static_cast<size_t>(n));
         for (int i = 0; i < n; ++i)
@@ -324,10 +343,10 @@ static void testFilters()
         return std::sqrt(num / den);
     };
 
-    // one IR at the centre: every path carries 1/sqrt(2) per output, so the
-    // flat reference is the pan gain, and the filters are measured against it
+    // a mono source with one IR is unity per output, so the flat reference
+    // is 1 and the filters are measured against it
     const double flat = gainAt(1000.0f, 0.0f, 10.0f);
-    CHECK(std::fabs(flat - 0.70710678) < 0.01, "flat 1 kHz gain %g", flat);
+    CHECK(std::fabs(flat - 1.0) < 0.01, "flat 1 kHz gain %g", flat);
 
     const double hp50 = gainAt(50.0f, 10.0f, 10.0f) / flat;    // 400 Hz high-pass
     CHECK(hp50 < 0.06, "50 Hz through a 400 Hz high-pass: %g", hp50);
@@ -359,21 +378,21 @@ static void testLevelMixBypass()
     rig.engine.loadIR(0, path.c_str(), err);
     std::vector<float> l, r;
 
-    rig.params(5.0f, 5.0f, 0.0f, 10.0f, 10.0f, 0.0f);
+    rig.params(5.0f, 0.0f, 10.0f, 10.0f, 0.0f);
     rig.runMono(impulse(256), l, r);
     const float base = l[0];
 
-    rig.params(5.0f, 5.0f, 0.0f, 10.0f, 10.0f, -6.0f);
+    rig.params(5.0f, 0.0f, 10.0f, 10.0f, -6.0f);
     rig.engine.reset();
     rig.runMono(impulse(256), l, r);
     CHECK(std::fabs(l[0] / base - 0.5012f) < 0.01f, "level -6 dB gave %g", double(l[0] / base));
 
-    rig.params(5.0f, 5.0f, 0.0f, 10.0f, 0.0f, 0.0f);       // mixer dry
+    rig.params(5.0f, 0.0f, 10.0f, 0.0f, 0.0f);       // mixer dry
     rig.engine.reset();
     rig.runMono(impulse(256), l, r);
     CHECK(std::fabs(l[0] - 1.0f) < 1e-5f, "mix 0 is not the dry input: %g", double(l[0]));
 
-    rig.params(5.0f, 5.0f, 0.0f, 10.0f, 10.0f, 6.0f, 0.0f, 1.0f);   // bypassed
+    rig.params(5.0f, 0.0f, 10.0f, 10.0f, 6.0f, 1.0f);   // bypassed
     rig.engine.reset();
     rig.runMono(impulse(256), l, r);
     CHECK(std::fabs(l[0] - 1.0f) < 1e-5f, "bypass is not the dry input: %g", double(l[0]));
@@ -381,7 +400,7 @@ static void testLevelMixBypass()
 
     // no IR at all: pass through (filtered) rather than silence
     rig.engine.unloadIR(0);
-    rig.params(5.0f, 5.0f, 0.0f, 10.0f, 10.0f, 0.0f);
+    rig.params(5.0f, 0.0f, 10.0f, 10.0f, 0.0f);
     rig.runMono(impulse(256), l, r);
     CHECK(std::fabs(l[0] - 1.0f) < 1e-5f, "no IR is not a pass-through: %g", double(l[0]));
 }
@@ -440,8 +459,7 @@ static void testResampling()
     for (int i = 0; i < 20; ++i)
         if (l[size_t(i)] > peak) { peak = l[size_t(i)]; peakAt = i; }
     CHECK(peakAt == 0, "impulse moved to %d", peakAt);
-    CHECK(peak > 0.99f * 0.70710678f && peak < 1.02f * 0.70710678f,
-          "resampled impulse peak %g", double(peak));
+    CHECK(peak > 0.99f && peak < 1.02f, "resampled impulse peak %g", double(peak));
 }
 
 static void testStereoIR()
@@ -458,8 +476,8 @@ static void testStereoIR()
     CHECK(rig.engine.loadIR(0, path.c_str(), err), "stereo IR: %s", err.c_str());
     std::vector<float> l, r;
     rig.runMono(impulse(128), l, r);
-    CHECK(std::fabs(l[5] - 0.70710678f) < 1e-5f, "stereo IR left channel missing");
-    CHECK(std::fabs(r[9] - 0.70710678f) < 1e-5f, "stereo IR right channel missing");
+    CHECK(std::fabs(l[5] - 1.0f) < 1e-5f, "stereo IR left channel missing");
+    CHECK(std::fabs(r[9] - 1.0f) < 1e-5f, "stereo IR right channel missing");
     CHECK(std::fabs(l[9]) < 1e-6f, "stereo IR channels crossed");
 }
 
@@ -491,7 +509,7 @@ int main()
     testImpulseResponse();
     testMonoToStereo();
     testStereoInput();
-    testBlendAndPosition();
+    testBlend();
     testFilters();
     testLevelMixBypass();
     testBlockIndependence();

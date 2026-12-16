@@ -46,12 +46,10 @@
 // "parameters" array of presets/conezone.json; bypass is ours.
 enum Parameters {
     kParamBlend = 0,
-    kParamPosition,
     kParamLowCut,
     kParamHighCut,
     kParamMix,
     kParamLevel,
-    kParamInput,
     kParamBypass,
     kParamCount
 };

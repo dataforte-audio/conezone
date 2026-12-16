@@ -5,7 +5,7 @@
  * Edit the JSON and run `make presets`.
  *
  * Parameter order (must match the Parameters enum in
- * DistrhoPluginInfo.h): blend, position, lowcut, highcut, mix, level, input
+ * DistrhoPluginInfo.h): blend, lowcut, highcut, mix, level
  *
  * Copyright (C) 2026 Dataforte
  * SPDX-License-Identifier: GPL-2.0-or-later
@@ -15,24 +15,23 @@
 
 namespace preset_data {
 
-constexpr unsigned kParamCount = 7;
+constexpr unsigned kParamCount = 5;
 
 struct Entry {
     const char* name;
     float value[kParamCount];   // in the DistrhoPluginInfo.h order
 };
 
-constexpr Entry kDefaults = { "Default", { 5.0f, 5.0f, 0.0f, 10.0f, 10.0f, 0.0f, 0.0f } };
+constexpr Entry kDefaults = { "Default", { 5.0f, 0.0f, 10.0f, 10.0f, 0.0f } };
 
 constexpr Entry kEntries[] = {
-    { "Cab, centred - both mics, filters out of the way", { 5.0f, 5.0f, 0.0f, 10.0f, 10.0f, 0.0f, 0.0f } },
-    { "Mic A only - one impulse, dead centre", { 0.0f, 5.0f, 0.0f, 10.0f, 10.0f, 0.0f, 0.0f } },
-    { "Mic B only - the second impulse", { 10.0f, 5.0f, 0.0f, 10.0f, 10.0f, 0.0f, 0.0f } },
-    { "Two mics, hard left / right", { 5.0f, 10.0f, 0.0f, 10.0f, 10.0f, 0.0f, 0.0f } },
-    { "Tight bottom - 80 Hz low cut", { 5.0f, 5.0f, 4.6f, 10.0f, 10.0f, 0.0f, 0.0f } },
-    { "Smooth top - 5 kHz low pass", { 5.0f, 5.0f, 0.0f, 5.4f, 10.0f, 0.0f, 0.0f } },
-    { "Parallel cab - 50/50 with the dry amp", { 5.0f, 5.0f, 0.0f, 10.0f, 5.0f, 0.0f, 0.0f } },
-    { "Level match - 4 dB down", { 5.0f, 5.0f, 0.0f, 10.0f, 10.0f, -4.0f, 0.0f } },
+    { "Both mics - centred, filters out of the way", { 5.0f, 0.0f, 10.0f, 10.0f, 0.0f } },
+    { "IR 1 only - the first impulse", { 10.0f, 0.0f, 10.0f, 10.0f, 0.0f } },
+    { "IR 2 only - the second impulse", { 0.0f, 0.0f, 10.0f, 10.0f, 0.0f } },
+    { "Tight bottom - 80 Hz low cut", { 5.0f, 4.6f, 10.0f, 10.0f, 0.0f } },
+    { "Smooth top - 5 kHz low pass", { 5.0f, 0.0f, 5.4f, 10.0f, 0.0f } },
+    { "Parallel cab - 50/50 with the dry amp", { 5.0f, 0.0f, 10.0f, 5.0f, 0.0f } },
+    { "Level match - 4 dB down", { 5.0f, 0.0f, 10.0f, 10.0f, -4.0f } },
 };
 constexpr unsigned kCount = sizeof(kEntries) / sizeof(kEntries[0]);
 

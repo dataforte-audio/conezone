@@ -48,13 +48,15 @@ constexpr int kMaxIRFrames = 1 << 22;     // 4M samples: file size guard
 // Parameter list: the order must equal the Parameters enum in
 // DistrhoPluginInfo.h and the "parameters" array of presets/conezone.json.
 enum Param {
-    kBlend = 0,      // 0 = IR A only, 10 = IR B only
-    kPosition,       // 0 = A left / B right ... 5 = both centred ... 10 = A right / B left
+    // One control for the two slots. 0 = the IR 2 end, 10 = the IR 1 end.
+    // A mono input is blended and comes out the same on both outputs; a
+    // stereo input keeps the pair fully apart in the middle and the far
+    // slot is blended onto the near side as the slider leaves the centre.
+    kBlend = 0,
     kLowCut,         // 0 = off, else 20..400 Hz high-pass
     kHighCut,        // 10 = off, else 1..20 kHz low-pass
     kMix,            // 0 = dry, 10 = full cab
     kLevel,          // output trim, dB
-    kInput,          // 0 = auto, 1 = mono, 2 = stereo
     kBypass,
     kParamCount
 };
@@ -192,6 +194,9 @@ public:
     // rebuild the working IR set when the rate changed.
     void prepare(double sampleRate, uint32_t maxBlock);
     void reset();                                  // cleared by activate()
+    // Forget the mono/stereo detection (activate() does this; reset() keeps
+    // it so a parameter change cannot re-decide the input mode)
+    void resetInputDetection() noexcept { fSawRight = false; fRightRun = 0; }
 
     void setParams(const float* values) noexcept;  // kParamCount values
     void process(const float* inL, const float* inR,

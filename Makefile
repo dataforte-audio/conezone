@@ -60,7 +60,16 @@ dpf/Makefile.plugins.mk:
 $(TTL_GEN): dpf/Makefile.plugins.mk
 	$(MAKE) -C dpf/utils/lv2-ttl-generator
 
+# DPF compiles its objects into the top-level build/, not the plugin dir, so a
+# NOUI build and a UI build share (and poison) the same objects: switching
+# variants must clean, or the CLAP/VST3 end up linked DSP-only with no GUI.
+NOUI_STAMP := build/.noui
 plugin: dpf/Makefile.plugins.mk
+ifeq ($(NOUI),true)
+	@mkdir -p build && touch $(NOUI_STAMP)
+else
+	@if [ -f $(NOUI_STAMP) ]; then rm -f $(NOUI_STAMP); rm -rf build/$(PLUG); fi
+endif
 	$(MAKE) -C plugins/ConeZone NOUI=$(NOUI) TARGETS="$(TARGETS)"
 
 ifeq ($(WITH_LV2),true)
@@ -141,33 +150,32 @@ test: ttl
 test-clap: ttl
 	mkdir -p build
 	$(CC) -O2 -std=c11 -Idpf/distrho/src -o build/clap_check tests/clap_check.c -ldl -lm
-	build/clap_check bin/$(PLUG).clap net.dataforte.$(PLUG) 8
+	build/clap_check bin/$(PLUG).clap net.dataforte.$(PLUG) 6
 
 test-ui: ttl
 	mkdir -p build build/ui-shots
 	$(CC) -O2 -o build/ui_test tests/ui_test.c -ldl -lm -lX11 -lXtst
 	xvfb-run -a -s "-screen 0 1400x1400x24" build/ui_test \
 	  $(CURDIR)/$(BUNDLE)/$(PLUG)_ui.so http://dataforte.net/plugins/$(PLUG) \
-	  $(CURDIR)/$(BUNDLE)/ 320x560 portmap:lv2_enabled=13 \
+	  $(CURDIR)/$(BUNDLE)/ 320x560 portmap:lv2_enabled=11 \
 	  size:320x560 shot:build/ui-shots/default.png \
-	  set:6=0 set:7=10 set:8=0 set:9=10 set:10=10 set:11=0 set:12=0 set:13=0 shot:build/ui-shots/host-values.png \
-	  drag:50,378.75,-60 expect:6\>0 \
-	  wheel:137.5,378.75,-5 expect:7\<10 \
-	  dclick:137.5,378.75 expect:7=5 \
-	  click:220,522.5 expect:12=1 \
-	  click:220,522.5 expect:12=2 \
-	  click:220,522.5 expect:12=0 \
-	  click:160,522.5 expect:13=1 \
+	  set:6=10 set:7=0 set:8=10 set:9=10 set:10=0 set:11=0 shot:build/ui-shots/host-values.png \
+	  click:56,287.5 expect:6=0 \
+	  click:264,287.5 expect:6=10 \
+	  drag:45,410,-60 expect:7\>0 \
+	  wheel:197.5,410,-5 expect:9\<10 \
+	  dclick:197.5,410 expect:9=10 \
+	  click:160,507.5 expect:11=1 \
 	  resize:640x1120 size:640x1120 shot:build/ui-shots/640x1120.png \
-	  click:160,522.5 expect:13=0 \
-	  click:88,274 expect:13=0 \
-	  program:0,3 shot:build/ui-shots/preset.png
+	  click:160,507.5 expect:11=0 \
+	  click:88,330 expect:11=0 \
+	  program:0,2 shot:build/ui-shots/preset.png
 
 test-modgui: build/render_modgui modgui
-	build/render_modgui --preview build/modgui-ref.png 1.6 5.0 5.0 0.0 10.0 10.0 0.0 0.0 0 > /dev/null
+	build/render_modgui --preview build/modgui-ref.png 1.6 5.0 0.0 10.0 10.0 0.0 0 > /dev/null
 	python3 tests/modgui_check.py modgui build build/modgui-ref.png \
-	  blend=5.0:0:10 position=5.0:0:10 lowcut=0.0:0:10 highcut=10.0:0:10 \
-	  mix=10.0:0:10 level=0.0:-24:12 input=0:0:2 led=on
+	  blend=5.0:0:10 lowcut=0.0:0:10 highcut=10.0:0:10 \
+	  mix=10.0:0:10 level=0.0:-24:12 led=on
 	python3 tests/modgui_ports_check.py $(BUNDLE)/$(PLUG)_dsp.ttl modgui/icon.html
 
 test-all: test-engine test test-clap test-ui test-modgui test-cpu

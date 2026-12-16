@@ -6,7 +6,7 @@
  * artwork's control table:
  *   knobs        drag up/down (Shift: fine), mouse wheel, double-click
  *                resets to the default
- *   INPUT        click cycles AUTO / MONO / STEREO
+ *   BLEND slider click or drag horizontally (Shift: fine), mouse wheel
  *   IR tags      click opens the host's file dialog for that slot
  *   footswitch   click toggles bypass
  *
@@ -138,6 +138,15 @@ protected:
         if (c == nullptr)
             return false;
 
+        if (c->kind == cz_art::kSlider) {
+            fDragging = c->param;
+            fDragY = 0.0;
+            fDragValue = fState.value[c->param];
+            editParameter(c->param, true);
+            setSliderValue(*c, ev.pos.getX(), ev.mod & kModifierShift);
+            return true;
+        }
+
         if (c->kind == cz_art::kKnob) {
             const bool dbl = c->param == fLastClickParam && ev.time - fLastClickTime < 350;
             fLastClickParam = c->param;
@@ -153,13 +162,6 @@ protected:
             return true;
         }
 
-        if (c->kind == cz_art::kSelector) {
-            const int n = static_cast<int>(c->max - c->min) + 1;
-            const int cur = static_cast<int>(fState.value[c->param] + 0.5f);
-            setValue(c->param, static_cast<float>(c->min + (cur + 1) % n), true);
-            return true;
-        }
-
         // footswitch
         setValue(c->param, fState.value[c->param] > 0.5f ? 0.0f : 1.0f, true);
         return true;
@@ -170,6 +172,10 @@ protected:
         if (fDragging < 0)
             return false;
         const cz_art::Control* c = control(fDragging);
+        if (c->kind == cz_art::kSlider) {
+            setSliderValue(*c, ev.pos.getX(), ev.mod & kModifierShift);
+            return true;
+        }
         const double span = c->max - c->min;
         double pixelsPerTravel = 200.0 * fScale;
         if (ev.mod & kModifierShift)
@@ -182,11 +188,9 @@ protected:
     bool onScroll(const ScrollEvent& ev) override
     {
         const cz_art::Control* c = hit(ev.pos.getX(), ev.pos.getY());
-        if (c == nullptr || (c->kind != cz_art::kKnob && c->kind != cz_art::kSelector))
+        if (c == nullptr || (c->kind != cz_art::kKnob && c->kind != cz_art::kSlider))
             return false;
-        const double step = (c->kind == cz_art::kSelector)
-                                ? 1.0
-                                : (c->max - c->min) / ((ev.mod & kModifierShift) ? 500.0 : 50.0);
+        const double step = (c->max - c->min) / ((ev.mod & kModifierShift) ? 500.0 : 50.0);
         setValue(c->param, static_cast<float>(fState.value[c->param] + ev.delta.getY() * step), true);
         return true;
     }
@@ -230,11 +234,31 @@ private:
         double x, y;
         toDesign(px, py, x, y);
         for (const cz_art::Control& c : cz_art::kControls) {
-            const double dx = x - c.x, dy = y - c.y;
-            if (dx * dx + dy * dy <= c.r * c.r)
-                return &c;
+            if (c.kind == cz_art::kSlider) {
+                if (std::abs(x - c.x) <= c.w / 2 && std::abs(y - c.y) <= c.h / 2)
+                    return &c;
+            } else {
+                const double dx = x - c.x, dy = y - c.y;
+                if (dx * dx + dy * dy <= c.r * c.r)
+                    return &c;
+            }
         }
         return nullptr;
+    }
+
+    // the slider's value follows the pointer across its travel
+    void setSliderValue(const cz_art::Control& c, const double px, const bool fine)
+    {
+        double x, y;
+        toDesign(px, 0.0, x, y);
+        double norm = (x - (c.x - cz_art::SLIDER_TRACK_W / 2)) / cz_art::SLIDER_TRACK_W;
+        if (fine) {
+            // Shift: nudge from the current value instead of jumping
+            const double cur = (fState.value[c.param] - c.min) / (c.max - c.min);
+            norm = cur + (norm - cur) * 0.2;
+        }
+        norm = std::max(0.0, std::min(1.0, norm));
+        setValue(c.param, static_cast<float>(c.min + norm * (c.max - c.min)), true);
     }
 
     const cz_art::Tag* tagAt(const double px, const double py)
@@ -252,9 +276,7 @@ private:
     {
         const cz_art::Control* c = control(param);
         value = std::max(static_cast<float>(c->min), std::min(static_cast<float>(c->max), value));
-        if (c->kind == cz_art::kSelector)
-            value = c->min + std::round(value - c->min);
-        else if (c->kind != cz_art::kKnob)
+        if (c->kind != cz_art::kKnob && c->kind != cz_art::kSlider)
             value = value > 0.5f ? 1.0f : 0.0f;
         if (gesture)
             editParameter(param, true);

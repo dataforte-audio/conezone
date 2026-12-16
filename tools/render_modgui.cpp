@@ -28,12 +28,12 @@ using namespace cz_art;
 static constexpr double CSS_SCALE = 0.8;
 static constexpr double IMG_SCALE = 2.0;
 static constexpr int KNOB_FRAMES = 61;
+static constexpr int SLIDER_FRAMES = 41;
 
 // Film-strip boxes in design units, chosen so frames are whole pixels at
 // both CSS scale (x0.8) and image scale (x1.6): mod-ui derives the frame
 // count from the strip width.
-static constexpr double KNOB_BOX = 75.0;
-static constexpr double SWITCH_BOX = 37.5;
+static constexpr double KNOB_BOX = 70.0;
 static constexpr double LED_BOX = 50.0;
 static constexpr double FOOT_BOX = 50.0;
 
@@ -57,11 +57,14 @@ static std::string place(double x, double y, double box)
            "; width: " + px(box) + "; height: " + px(box) + ";";
 }
 
-static std::string film(const char* img, int frames, double box)
+// A film strip: `frames` frames of boxW x boxH design units side by side.
+// The height matters: the slider's box is not square, and a background-size
+// height equal to the width would stretch every frame.
+static std::string film(const char* img, int frames, double boxW, double boxH)
 {
     return std::string("background-image: url(/resources/") + img +
            "{{{ns}}}); background-repeat: no-repeat; background-size: " +
-           px(box * frames) + " " + px(box) + ";";
+           px(boxW * frames) + " " + px(boxH) + ";";
 }
 
 static bool write_text(const std::string& path, const std::string& body)
@@ -112,17 +115,17 @@ static const char* kJacks = R"(    <div class="mod-pedal-input">
 
 static bool write_modgui_text(const std::string& dir)
 {
-    static const char* const sym[6] = { "blend", "position", "mix",
-                                        "lowcut", "highcut", "level" };
+    static const char* const sym[4] = { "lowcut", "highcut", "mix", "level" };
     std::string html =
         "<div class=\"mod-pedal cz-pedal\">\n"
         "    <div mod-role=\"drag-handle\" class=\"mod-drag-handle\"></div>\n";
-    for (int i = 0; i < 6; ++i)
+    html +=
+        "    <div class=\"cz-slider\" mod-role=\"input-control-port\" mod-port-symbol=\"blend\" mod-widget=\"film\"></div>\n";
+    for (int i = 0; i < 4; ++i)
         html += std::string("    <div class=\"cz-knob cz-") + sym[i] +
                 "\" mod-role=\"input-control-port\" mod-port-symbol=\"" + sym[i] +
                 "\" mod-widget=\"film\"></div>\n";
     html +=
-        "    <div class=\"cz-switch\" mod-role=\"input-control-port\" mod-port-symbol=\"input\" mod-widget=\"film\"></div>\n"
         "    <div class=\"cz-led mod-light\" mod-role=\"bypass-light\"></div>\n"
         "    <div class=\"cz-foot mod-footswitch\" mod-role=\"bypass\"></div>\n";
     html += kJacks;
@@ -135,18 +138,20 @@ static bool write_modgui_text(const std::string& dir)
     // z-index: mod-ui lays an invisible .mod-drag-handle over the whole pedal
     // with z-index 20 (html/css/pedals.css), so a control without a z-index
     // never receives clicks or wheel events.
-    css += ".cz-pedal .cz-knob, .cz-pedal .cz-switch, .cz-pedal .cz-led, .cz-pedal .cz-foot"
+    css += ".cz-pedal .cz-knob, .cz-pedal .cz-slider, .cz-pedal .cz-led, .cz-pedal .cz-foot"
            " { position: absolute; cursor: pointer; z-index: 30; }\n";
-    for (int i = 0; i < 6; ++i) {
-        const Control& c = kControls[i];
+    for (int i = 0; i < 4; ++i) {
+        const Control& c = kControls[i + 1];
         css += std::string(".cz-pedal .cz-") + sym[i] + " { " +
-               place(c.x, c.y, KNOB_BOX) + " " + film("knob.png", KNOB_FRAMES, KNOB_BOX) +
+               place(c.x, c.y, KNOB_BOX) + " " + film("knob.png", KNOB_FRAMES, KNOB_BOX, KNOB_BOX) +
                " }\n";
     }
-    css += ".cz-pedal .cz-switch { " + place(IN_X, IN_Y, SWITCH_BOX) + " " +
-           film("switch.png", 3, SWITCH_BOX) + " }\n";
+    css += ".cz-pedal .cz-slider { left: " + px(SLIDER_X - SLIDER_BOX_W / 2) +
+           "; top: " + px(SLIDER_Y - SLIDER_BOX_H / 2) +
+           "; width: " + px(SLIDER_BOX_W) + "; height: " + px(SLIDER_BOX_H) + "; " +
+           film("slider.png", SLIDER_FRAMES, SLIDER_BOX_W, SLIDER_BOX_H) + " }\n";
     css += ".mod-pedal.cz-pedal .cz-led { " + place(LED_X, LED_Y, LED_BOX) + " " +
-           film("led.png", 2, LED_BOX) + " background-position: 0px 0px; }\n";
+           film("led.png", 2, LED_BOX, LED_BOX) + " background-position: 0px 0px; }\n";
     // the bypass light: mod-ui styles every .mod-light.on/.off with its own
     // 32x32 red-light images, which would replace our 2-frame strip and
     // stretch/crop it. Out-specify it.
@@ -208,15 +213,17 @@ static bool pedal(const std::string& path, unsigned layers, double scale, const 
     return ok;
 }
 
-// Horizontal film strip: frame i draws `fn(cr, i)` in a box of `box` units.
+// Horizontal film strip: frame i draws `fn(cr, i)` in a boxW x boxH cell.
+// The cell is not always square (the slider's is 240x40).
 template <typename F>
-static bool strip(const std::string& path, int frames, double box, double scale, F fn)
+static bool strip(const std::string& path, int frames, double boxW, double boxH,
+                  double scale, F fn)
 {
     cairo_t* cr;
-    cairo_surface_t* s = surface(box * frames, box, scale, &cr);
+    cairo_surface_t* s = surface(boxW * frames, boxH, scale, &cr);
     for (int i = 0; i < frames; ++i) {
         cairo_save(cr);
-        cairo_translate(cr, i * box + box / 2, box / 2);
+        cairo_translate(cr, i * boxW + boxW / 2, boxH / 2);
         fn(cr, i);
         cairo_restore(cr);
     }
@@ -245,13 +252,14 @@ int main(int argc, char** argv)
 
     ok &= pedal(dir + "/pedal.png", kLayerBody, sc);
 
-    ok &= strip(dir + "/knob.png", KNOB_FRAMES, KNOB_BOX, sc, [](cairo_t* cr, int i) {
+    ok &= strip(dir + "/knob.png", KNOB_FRAMES, KNOB_BOX, KNOB_BOX, sc, [](cairo_t* cr, int i) {
         knob(cr, 0, 0, KNOB_R, i / double(KNOB_FRAMES - 1));
     });
-    ok &= strip(dir + "/switch.png", 3, SWITCH_BOX, sc, [](cairo_t* cr, int i) {
-        slide_switch(cr, 0, 0, i);
+    // the slider's frames are the whole bezel + track + handle at each position
+    ok &= strip(dir + "/slider.png", SLIDER_FRAMES, SLIDER_BOX_W, SLIDER_BOX_H, sc, [](cairo_t* cr, int i) {
+        slider(cr, 0, 0, i / double(SLIDER_FRAMES - 1));
     });
-    ok &= strip(dir + "/led.png", 2, LED_BOX, sc, [](cairo_t* cr, int i) {
+    ok &= strip(dir + "/led.png", 2, LED_BOX, LED_BOX, sc, [](cairo_t* cr, int i) {
         lamp(cr, 0, 0, i == 1);
     });
 

@@ -18,8 +18,7 @@
  *
  * Port layout (see bin/conezone.lv2/conezone_dsp.ttl):
  *   0 in_l, 1 in_r, 2 out_l, 3 out_r, 4 events in, 5 events out,
- *   6 blend, 7 position, 8 lowcut, 9 highcut, 10 mix, 11 level,
- *   12 input, 13 lv2:enabled
+ *   6 blend, 7 lowcut, 8 highcut, 9 mix, 10 level, 11 lv2:enabled
  *
  * Copyright (C) 2026 Dataforte
  * SPDX-License-Identifier: GPL-2.0-or-later
@@ -74,11 +73,10 @@ typedef struct {
 /* LV2 port indices */
 enum {
     P_IN_L = 0, P_IN_R, P_OUT_L, P_OUT_R, P_EVENTS_IN, P_EVENTS_OUT,
-    P_BLEND, P_POSITION, P_LOWCUT, P_HIGHCUT, P_MIX, P_LEVEL, P_INPUT,
-    P_ENABLED
+    P_BLEND, P_LOWCUT, P_HIGHCUT, P_MIX, P_LEVEL, P_ENABLED
 };
 /* parameter array indices */
-enum { C_BLEND = 0, C_POSITION, C_LOWCUT, C_HIGHCUT, C_MIX, C_LEVEL, C_INPUT, NCTRL };
+enum { C_BLEND = 0, C_LOWCUT, C_HIGHCUT, C_MIX, C_LEVEL, NCTRL };
 #define BLOCK 8192
 #define SEQ_CAP 8192
 
@@ -111,12 +109,10 @@ static void check(const int ok, const char* const msg)
 static void defaults(void)
 {
     ctrl[C_BLEND] = 5.0f;
-    ctrl[C_POSITION] = 5.0f;
     ctrl[C_LOWCUT] = 0.0f;
     ctrl[C_HIGHCUT] = 10.0f;
     ctrl[C_MIX] = 10.0f;
     ctrl[C_LEVEL] = 0.0f;
-    ctrl[C_INPUT] = 0.0f;
     enabled = 1.0f;
 }
 
@@ -256,7 +252,7 @@ static void run_block(LV2_Handle h, const uint32_t n)
 {
     seq_reset();
     AtomSequence* s = (AtomSequence*)seq_out;
-    s->atom.size = 0;
+    s->atom.size = SEQ_CAP - 16;      /* the room the host gives us */
     s->atom.type = u_seq;
     desc->run(h, n);
 }
@@ -265,7 +261,7 @@ static void run_block(LV2_Handle h, const uint32_t n)
 static void run_block_msg(LV2_Handle h, const uint32_t n)
 {
     AtomSequence* s = (AtomSequence*)seq_out;
-    s->atom.size = 0;
+    s->atom.size = SEQ_CAP - 16;
     s->atom.type = u_seq;
     desc->run(h, n);
     seq_reset();
@@ -346,7 +342,6 @@ static void impulse_response(LV2_Handle h, const uint32_t n, float* const ol,
     memset(in_l, 0, sizeof(float) * n);
     memset(in_r, 0, sizeof(float) * n);
     in_l[0] = 1.0f;
-    in_r[0] = 1.0f;
     run_block(h, 1);
     ol[0] = out_l[0];
     orr[0] = out_r[0];
@@ -385,7 +380,7 @@ static void test_ir_reproduction(const double sr)
     static float ol[BLOCK], orr[BLOCK];
     impulse_response(handle, (uint32_t)n, ol, orr);
 
-    const double g = 0.70710678;
+    const double g = 1.0;
     double errL = 0.0, errR = 0.0;
     for (long i = 0; i < n; ++i) {
         const double e = fabs((double)(ol[i]) - g * (double)(h[i]));
@@ -406,7 +401,7 @@ static void test_controls(const double sr)
     float* ha = (float*)calloc((size_t)n, sizeof(float));
     float* hb = (float*)calloc((size_t)n, sizeof(float));
     ha[0] = 1.0f; ha[7] = 0.5f;
-    hb[0] = 1.0f; hb[9] = -0.25f;
+    hb[0] = 0.5f; hb[9] = -0.25f;
     const float* ca[2] = { ha, ha };
     const float* cb[2] = { hb, hb };
     const char* const pa = write_wav("a", ca, 1, n, (int)sr);
@@ -419,27 +414,41 @@ static void test_controls(const double sr)
 
     static float ol[BLOCK], orr[BLOCK];
 
-    /* blend: A only, then B only */
-    ctrl[C_BLEND] = 0.0f;
+    /* mono source: the slider is a blend, both outputs carry it */
+    ctrl[C_BLEND] = 10.0f;                     /* the IR 1 end */
     desc->deactivate(handle); desc->activate(handle);
     impulse_response(handle, 64, ol, orr);
-    check(fabs(ol[7] - 0.70710678f * 0.5f) < 1e-4f, "BLEND 0 plays IR A");
-    check(fabs(ol[9]) < 1e-5f, "BLEND 0 does not play IR B");
+    check(fabs(ol[0] - 1.0f) < 1e-4f && fabs(orr[0] - 1.0f) < 1e-4f,
+          "BLEND 10 on a mono source is IR 1 on both outputs");
+    check(fabs(ol[0] - orr[0]) < 1e-6f, "the mono blend is the same on both outputs");
 
-    ctrl[C_BLEND] = 10.0f;
+    ctrl[C_BLEND] = 0.0f;                      /* the IR 2 end */
     desc->deactivate(handle); desc->activate(handle);
     impulse_response(handle, 64, ol, orr);
-    check(fabs(ol[9] + 0.70710678f * 0.25f) < 1e-4f, "BLEND 10 plays IR B");
+    check(fabs(ol[0] - 0.5f) < 1e-4f, "BLEND 0 on a mono source is IR 2");
 
-    /* position: A hard left, B hard right */
+    ctrl[C_BLEND] = 5.0f;                      /* halfway */
+    desc->deactivate(handle); desc->activate(handle);
+    impulse_response(handle, 64, ol, orr);
+    check(fabs(ol[0] - 0.75f) < 1e-4f, "BLEND 5 on a mono source is an even blend");
+
+    /* stereo source: in the middle IR 1 is hard left and IR 2 hard right */
     ctrl[C_BLEND] = 5.0f;
-    ctrl[C_POSITION] = 10.0f;
     desc->deactivate(handle); desc->activate(handle);
-    impulse_response(handle, 64, ol, orr);
-    check(fabs(ol[0] - 0.5f) < 1e-4f && fabs(orr[0] - 0.5f) < 1e-4f,
-          "POSITION 10 splits the pair (A left, B right)");
-
-    ctrl[C_POSITION] = 5.0f;
+    memset(in_l, 0, sizeof(in_l));
+    memset(in_r, 0, sizeof(in_r));
+    in_l[0] = 1.0f;                            /* a block of right-channel signal */
+    in_r[0] = 1.0f;
+    run_block(handle, 1);
+    in_l[0] = in_r[0] = 0.0f;
+    in_l[0] = 1.0f;                            /* the impulse, left only */
+    run_block(handle, 1);
+    const float stL = out_l[0], stR = out_r[0];
+    in_l[0] = 0.0f;
+    for (int i = 0; i < 3; ++i)
+        run_block(handle, 1);
+    check(fabs(stL - 1.0f) < 1e-4f, "stereo centre: IR 1 on the left");
+    check(fabs(stR) < 1e-5f, "stereo centre: nothing of IR 1 on the right");
 
     /* mix 0 = dry */
     ctrl[C_MIX] = 0.0f;
@@ -452,7 +461,7 @@ static void test_controls(const double sr)
     ctrl[C_LEVEL] = -6.0f;
     desc->deactivate(handle); desc->activate(handle);
     impulse_response(handle, 64, ol, orr);
-    check(fabs(ol[0] / 0.70710678f - 0.5012f) < 0.01f, "LEVEL -6 dB halves the output");
+    check(fabs(ol[0] - 0.75f * 0.5012f) < 0.01f, "LEVEL -6 dB halves the output");
 
     ctrl[C_LEVEL] = 0.0f;
 
@@ -480,7 +489,7 @@ static void test_filters(const double sr)
     defaults();
     LV2_Handle handle = open_plugin(sr);
     load_slot(handle, 0, path);
-    ctrl[C_INPUT] = 1.0f;                       /* mono */
+
 
     const int len = 24000;
     double flat = 0.0, hp = 0.0, lp = 0.0;
@@ -497,7 +506,7 @@ static void test_filters(const double sr)
             for (int k = 0; k < m; ++k) {
                 const float f = (pass == 2) ? 2000.0f : 1000.0f;
                 in_l[k] = 0.3f * sinf(2.0f * (float)M_PI * f * (float)(i + k) / (float)sr);
-                in_r[k] = in_l[k];
+                in_r[k] = 0.0f;                     /* a mono source */
             }
             run_block(handle, (uint32_t)m);
             if (i >= len / 2)
@@ -506,7 +515,7 @@ static void test_filters(const double sr)
                     den += (double)(in_l[k]) * (double)(in_l[k]);
                 }
         }
-        const double g = sqrt(num / den) / 0.70710678;
+        const double g = sqrt(num / den);
         if (pass == 0) flat = g;
         if (pass == 1) hp = g;
         if (pass == 2) lp = g;
@@ -538,28 +547,30 @@ static void test_mono_stereo(const double sr)
     memset(in_l, 0, sizeof(in_l));
     memset(in_r, 0, sizeof(in_r));
     in_l[0] = 1.0f;
+    run_block(handle, 1);
+    const float monoL = out_l[0], monoR = out_r[0];
+    in_l[0] = 0.0f;
     for (int i = 0; i < 5; ++i)
         run_block(handle, 1);
-    double d = 0.0;
-    for (int i = 0; i < 200; ++i) {
-        if (fabs((double)(out_l[i]) - (double)(out_r[i])) > d)
-            d = fabs((double)(out_l[i]) - (double)(out_r[i]));
-    }
-    check(d < 1e-6, "a single-input (mono) source is copied to both outputs");
+    check(fabs(monoL - 0.5f) < 1e-4f, "mono source: left output carries the IR");
+    check(fabs(monoL - monoR) < 1e-6f, "a single-input source is copied to both outputs");
 
-    /* a genuinely stereo source must be kept apart */
-    ctrl[C_INPUT] = 2.0f;
+    /* a stereo source is kept apart: IR 1 on the left, silence on the right */
     desc->deactivate(handle); desc->activate(handle);
     memset(in_l, 0, sizeof(in_l));
     memset(in_r, 0, sizeof(in_r));
     in_l[0] = 1.0f;
+    in_r[0] = 1.0f;                            /* the detector sees a right channel */
     run_block(handle, 1);
-    const float firstL = out_l[0], firstR = out_r[0];
+    in_l[0] = in_r[0] = 0.0f;
+    in_l[0] = 1.0f;
+    run_block(handle, 1);
+    const float stL = out_l[0], stR = out_r[0];
     in_l[0] = 0.0f;
-    for (int i = 0; i < 5; ++i)
+    for (int i = 0; i < 4; ++i)
         run_block(handle, 1);
-    check(fabs(firstR) < 1e-6f, "INPUT 2 keeps a silent right channel silent");
-    check(fabs(firstL - 0.35355339f) < 1e-4f, "INPUT 2 still plays the left channel");
+    check(fabs(stL - 0.5f * 0.70710678f) < 1e-4f, "stereo source: one IR panned by the slider");
+    check(fabs(stR) < 1e-5f, "stereo source: the left input is not copied to the right");
 
     desc->cleanup(handle);
     free(h);
@@ -640,7 +651,7 @@ static void test_other_rate_ir(const double sr)
     static float ol[BLOCK], orr[BLOCK];
     impulse_response(handle, 700, ol, orr);
     printf("     44.1 kHz IR in a %.0f Hz instance: first tap %.3f\n", sr, (double)(ol[0]));
-    check(fabs(ol[0] - 0.70710678f) < 0.02f, "resampled IR keeps its first tap");
+    check(fabs(ol[0] - 1.0f) < 0.02f, "resampled IR keeps its first tap");
     double energy = 0.0;
     for (int i = 0; i < 700; ++i)
         energy += fabs((double)(ol[i]));
@@ -676,7 +687,7 @@ static void test_state_restore(const double sr, LV2_Handle handle)
         desc->activate(handle);
         static float ol[BLOCK], orr[BLOCK];
         impulse_response(handle, 128, ol, orr);
-        check(fabs(ol[0] - 0.35355339f) < 1e-4f && fabs(ol[33] - 0.17677670f) < 1e-4f,
+        check(fabs(ol[0] - 0.5f) < 1e-4f && fabs(ol[33] - 0.25f) < 1e-4f,
               "the IR restored from state is the one convolved");
     }
     free(h);

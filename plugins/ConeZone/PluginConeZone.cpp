@@ -95,11 +95,10 @@ protected:
         {
         case kParamBlend:
             p.name = "BLEND"; p.symbol = "blend"; p.shortName = "Blend";
-            p.description = "0 = IR A only, 5 = both, 10 = IR B only.";
-            break;
-        case kParamPosition:
-            p.name = "POSITION"; p.symbol = "position"; p.shortName = "Position";
-            p.description = "Stereo placement: 5 centres both impulses, 10 puts A hard left and B hard right, 0 swaps them.";
+            p.description = "0 = the IR 2 end, 5 = the middle, 10 = the IR 1 end. "
+                            "With a mono input it blends the two impulses into one signal on both outputs; "
+                            "with a stereo input the middle keeps them fully apart (IR 1 left, IR 2 right) and "
+                            "leaving the middle blends the far impulse onto the near side.";
             break;
         case kParamLowCut:
             p.name = "LOW CUT"; p.symbol = "lowcut"; p.shortName = "Low cut";
@@ -120,12 +119,6 @@ protected:
             p.unit = "db";
             p.description = "Output trim in dB.";
             break;
-        case kParamInput:
-            p.hints |= kParameterIsInteger;
-            p.name = "INPUT"; p.symbol = "input"; p.shortName = "Input";
-            p.ranges.max = 2.0f;
-            p.description = "0 = auto (a silent right input is treated as mono and copied to both outputs), 1 = mono, 2 = stereo.";
-            break;
         case kParamBypass:
             p.initDesignation(kParameterDesignationBypass);
             p.description = "Hard bypass (the input passes through untouched).";
@@ -140,13 +133,13 @@ protected:
         {
         case kStateIRA:
             state.key = "ir_a";
-            state.label = "IR A";
-            state.description = "Impulse response of slot A (a WAV file: mono or stereo, any sample rate).";
+            state.label = "IR 1";
+            state.description = "Impulse response 1 (a WAV file: mono or stereo, any sample rate).";
             break;
         case kStateIRB:
             state.key = "ir_b";
-            state.label = "IR B";
-            state.description = "Impulse response of slot B (a WAV file: mono or stereo, any sample rate).";
+            state.label = "IR 2";
+            state.description = "Impulse response 2 (a WAV file: mono or stereo, any sample rate).";
             break;
         default:
             return;
@@ -184,6 +177,7 @@ protected:
     {
         fEngine.prepare(getSampleRate(), blockSize());
         fEngine.reset();
+        fEngine.resetInputDetection();
     }
 
     void deactivate() override {}

@@ -138,8 +138,6 @@ void Engine::reset()
         fHp[c].reset();
         fLp[c].reset();
     }
-    fSawRight = false;
-    fRightRun = 0;
     fPrimed = false;
 }
 
@@ -373,39 +371,48 @@ float Engine::highCutHz(const float value) noexcept
 
 void Engine::updateWeights(const IRSet& set) noexcept
 {
-    const bool hasA = set.slot[0].loaded;
-    const bool hasB = set.slot[1].loaded;
+    const bool hasA = set.slot[0].loaded;      // IR 1
+    const bool hasB = set.slot[1].loaded;      // IR 2
 
-    float b = fSmooth[kBlend] * 0.1f;
-    b = b < 0.0f ? 0.0f : (b > 1.0f ? 1.0f : b);
+    float s = fSmooth[kBlend] * 0.1f;          // 0 = IR 2 end, 1 = IR 1 end
+    s = s < 0.0f ? 0.0f : (s > 1.0f ? 1.0f : s);
 
-    float aG, bG;
-    if (hasA && hasB) {
-        aG = 1.0f - b;
-        bG = b;
-    } else if (hasA) {
-        aG = 1.0f;
-        bG = 0.0f;
-    } else if (hasB) {
-        aG = 0.0f;
-        bG = 1.0f;
+    if (!hasA && !hasB) {
+        fWeight[0][0] = fWeight[0][1] = 0.0f;
+        fWeight[1][0] = fWeight[1][1] = 0.0f;
+    } else if (!fSawRight) {
+        // mono out: the slider is a blend and both outputs carry it
+        float gA, gB;
+        if (hasA && hasB) {
+            gA = s;
+            gB = 1.0f - s;
+        } else {
+            gA = hasA ? 1.0f : 0.0f;
+            gB = hasB ? 1.0f : 0.0f;
+        }
+        fWeight[0][0] = fWeight[0][1] = gA;
+        fWeight[1][0] = fWeight[1][1] = gB;
+    } else if (hasA && hasB) {
+        // stereo: the pair is fully apart in the middle; leaving the centre
+        // blends the far slot onto the near side (IR 2 into the left as the
+        // slider goes left, IR 1 into the right as it goes right)
+        const float kL = 2.0f * std::max(0.0f, 0.5f - s);
+        const float kR = 2.0f * std::max(0.0f, s - 0.5f);
+        fWeight[0][0] = 1.0f;   // IR 1 in the left
+        fWeight[0][1] = kR;     // IR 1 into the right
+        fWeight[1][0] = kL;     // IR 2 into the left
+        fWeight[1][1] = 1.0f;   // IR 2 in the right
     } else {
-        aG = 0.0f;
-        bG = 0.0f;
+        // a single IR in stereo: the slider pans it (constant power)
+        const float p = 2.0f * s - 1.0f;
+        const float k = float(M_PI) * 0.25f;
+        const float gL = std::cos((p + 1.0f) * k), gR = std::sin((p + 1.0f) * k);
+        const int slot = hasA ? 0 : 1;
+        for (int sl = 0; sl < 2; ++sl) {
+            fWeight[sl][0] = (sl == slot) ? gL : 0.0f;
+            fWeight[sl][1] = (sl == slot) ? gR : 0.0f;
+        }
     }
-
-    float pos = fSmooth[kPosition] * 0.1f;
-    pos = pos < 0.0f ? 0.0f : (pos > 1.0f ? 1.0f : pos);
-    const float spread = 2.0f * pos - 1.0f;            // -1 .. +1
-    const float panA = -spread, panB = spread;
-    const float k = float(M_PI) * 0.25f;
-    const float gAL = std::cos((panA + 1.0f) * k), gAR = std::sin((panA + 1.0f) * k);
-    const float gBL = std::cos((panB + 1.0f) * k), gBR = std::sin((panB + 1.0f) * k);
-
-    fWeight[0][0] = aG * gAL;
-    fWeight[0][1] = aG * gAR;
-    fWeight[1][0] = bG * gBL;
-    fWeight[1][1] = bG * gBR;
 
     bool changed = false;
     for (int s = 0; s < 2 && !changed; ++s)
@@ -487,9 +494,8 @@ void Engine::process(const float* const inL, const float* const inR,
         return;
     }
 
-    // ---- input stage: mono sources feed both outputs ----------------------
-    const int inputMode = int(fParam[kInput] + 0.5f);
-    if (inputMode == 0 && !fSawRight) {
+    // ---- input stage: always auto, a mono source feeds both outputs ------
+    if (!fSawRight) {
         bool seen = false;
         if (inR != nullptr) {
             for (uint32_t i = 0; i < nframes; ++i) {
@@ -499,11 +505,12 @@ void Engine::process(const float* const inL, const float* const inR,
                 }
             }
         }
-        fRightRun = seen ? (fRightRun + 1) : 0;
-        if (fRightRun >= 3)
+        // one block of right-channel signal is enough: a mono source leaves
+        // the right input silent, a stereo one does not
+        if (seen)
             fSawRight = true;
     }
-    const bool stereoIn = (inputMode == 2) || (inputMode == 0 && fSawRight);
+    const bool stereoIn = fSawRight;
 
     for (uint32_t i = 0; i < nframes; ++i) {
         const float l = inL != nullptr ? inL[i] : 0.0f;

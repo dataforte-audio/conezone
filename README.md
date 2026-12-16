@@ -2,11 +2,10 @@
 
 <img src="screenshot.png" alt="Cone Zone" width="320" align="center">
 
-**An impulse-response cabinet loader for Stom-Pi / MOD:** two IR slots that
-are blended and placed in the stereo field, a 12 dB/octave low cut and high
-cut, a dry/wet mix and an output trim — with a zero-latency, SIMD
-partitioned convolution and no bundled impulses, so you load the cabinets
-you actually own.
+**An impulse-response cabinet loader for Stom-Pi / MOD:** two IR slots under
+one slider, a 12 dB/octave low cut and high cut, a dry/wet mix and an output
+trim — with a zero-latency, SIMD partitioned convolution and no bundled
+impulses, so you load the cabinets you actually own.
 
 LV2 (with a modgui) · VST3 · CLAP · JACK standalone, built with DPF.
 Audio DSP is C++ (no Faust): the engine is framework-neutral and lives in
@@ -19,14 +18,12 @@ Audio DSP is C++ (no Faust): the engine is framework-neutral and lives in
 
 | Control | Range | What it is |
 | --- | --- | --- |
-| **BLEND** | 0 – 10 | 0 = only IR A, 10 = only IR B, 5 = both at equal gain. With one slot empty the blend is normalised, so a single IR always plays at full level. |
-| **POSITION** | 0 – 10 | Stereo placement of the pair: 5 centres both, 10 puts A hard left and B hard right, 0 swaps them. Constant-power panning, so a centred mono source sums to unity. |
-| **LOW CUT** | 0 – 10 | 12 dB/octave Butterworth high-pass, 20 Hz (0.1) to 400 Hz (10). At 0 the filter is out of the circuit. |
-| **HIGH CUT** | 0 – 10 | 12 dB/octave Butterworth low-pass, 1 kHz (0) to 20 kHz (9.85). At 10 the filter is out of the circuit. |
+| **BLEND** (slider) | 0 – 10 | The one control for the pair. Left = the IR 2 end, right = the IR 1 end. On a **mono** input it is a blend: moving it left lowers IR 1 and raises IR 2, moving it right does the opposite, and both outputs carry the same signal. On a **stereo** input the middle keeps the pair fully apart (IR 1 hard left, IR 2 hard right); moving left also blends IR 2 into the left channel, moving right also blends IR 1 into the right channel. With one slot empty the other plays at full level at any setting (and in stereo the slider pans it). |
+| **LO** | 0 – 10 | 12 dB/octave Butterworth high-pass, 20 Hz to 400 Hz (printed at the ends of the arc). At 0 the filter is out of the circuit. |
+| **HI** | 0 – 10 | 12 dB/octave Butterworth low-pass, 1 kHz to 20 kHz (printed at the ends of the arc). At 10 the filter is out of the circuit. |
 | **MIX** | 0 – 10 | 0 = the dry input, 10 = the cabinet only. |
 | **LEVEL** | −24 – +12 dB | Output trim. IRs from different packs sit at different levels; this is what matches them. |
-| **INPUT** | A / M / S | AUTO, MONO, STEREO. In AUTO the right input is checked for signal; if it has never carried anything the left input feeds both outputs (see below). |
-| **IR A / IR B** | file | Two impulse responses. These are LV2 file parameters (`atom:Path`), so hosts list them as files: mod-ui shows the device's IR folder, the desktop UI opens a file dialog when you click the tag on the face. |
+| **IR 1 / IR 2** | file | Two impulse responses. These are LV2 file parameters (`atom:Path`), so hosts list them as files: mod-ui shows the device's IR folder, the desktop UI opens a file dialog when you click the tag on the face. |
 | footswitch | — | Hard bypass, exact dry (10 ms crossfade, the convolution keeps running so the tail is there when you come back). |
 
 ## Impulse responses
@@ -69,9 +66,9 @@ in L/R ──> mono detect ──> per channel:
 ```
 
 The two IR slots are **folded into one kernel per output channel** from the
-BLEND/POSITION weights (`wA[c]`, `wB[c]`), so the steady-state cost is one
+slider's weights (`w1[c]`, `w2[c]`), so the steady-state cost is one
 convolution per channel, not two. The folding is rebuilt per 32-sample chunk
-while a knob moves and left alone otherwise.
+while the slider moves and left alone otherwise.
 
 ## The convolution
 
@@ -98,16 +95,16 @@ while a knob moves and left alone otherwise.
 
 ## Mono and stereo
 
-The plugin has two inputs and two outputs. With **AUTO** (the default) the
-right input is watched: until it has carried signal for three consecutive
-blocks, the left input is treated as mono and copied to both output
-channels, so a mono pedalboard works without setting anything. A truly
-stereo source is detected within about 30 ms and then each channel keeps its
-own input. **MONO** and **STEREO** force either behaviour, e.g. to keep a
-hard-panned-left source from being copied to the right output.
+The plugin has two inputs and two outputs and detects the input by itself,
+with no switch to get wrong. If the right input has never carried signal the
+left input is treated as mono: it is blended through both impulses and comes
+out the same on both outputs, so a mono pedalboard just works. As soon as
+the right input carries signal (one block, a few milliseconds) the plugin
+switches to the stereo law: IR 1 takes the left channel, IR 2 the right, and
+the slider blends the far impulse onto the near side.
 
-A mono source is convolved with the per-channel folded kernel, so the two
-impulses' placement is exactly what POSITION says even from a mono input.
+The detection latches until the plugin is re-activated, so a stereo source
+that happens to be silent on the right at first is briefly treated as mono.
 
 ## Presets
 
@@ -119,14 +116,13 @@ themselves (those are host state). They are data:
 
 | # | Preset | What it is |
 | --- | --- | --- |
-| 1 | Cab, centred | the default: an even blend, no filtering |
-| 2 | Mic A only | one impulse, dead centre |
-| 3 | Mic B only | the second impulse |
-| 4 | Two mics, hard left / right | A and B at opposite sides of the field |
-| 5 | Tight bottom | 80 Hz low cut for a busy mix |
-| 6 | Smooth top | 5 kHz low pass to take the fizz off a close capture |
-| 7 | Parallel cab | 50/50 with the dry amp |
-| 8 | Level match | the cab 4 dB down |
+| 1 | Both mics, centred | the default: an even blend, no filtering |
+| 2 | IR 1 only | the first impulse |
+| 3 | IR 2 only | the second impulse |
+| 4 | Tight bottom | 80 Hz low cut for a busy mix |
+| 5 | Smooth top | 5 kHz low pass to take the fizz off a close capture |
+| 6 | Parallel cab | 50/50 with the dry amp |
+| 7 | Level match | the cab 4 dB down |
 
 No artist settings are published for an IR loader, so none are invented here.
 
@@ -139,18 +135,18 @@ sits behind the cloth and is invisible, so it is not drawn). The name and
 the maker sit on a brass logo plate riveted to the cloth, as a cabinet's
 badge does. The
 impulse responses live on two riveted brass tags above the controls (click
-one on the desktop UI to open the file dialog); the six knobs are mounted on
-a brushed-steel plate bolted across the lower grille — only as tall as the
-two knob rows — and the case's bottom rail carries the amber jewel lamp, the
-chrome stomp switch and the three-way INPUT selector.
+one on the desktop UI to open the file dialog). The pair's slider sits under
+the cones, on its own steel bezel with the IR 2 and IR 1 ends marked; the
+four knobs (LO, HI, MIX, LEVEL) are mounted on a brushed-steel plate bolted
+across the lower grille — only as tall as the knob row — and the case's
+bottom rail carries the amber jewel lamp above the chrome stomp switch.
 
-The knobs are laid out in two rows the second of which is offset by half a
-step, so each label sits in the gap between the knobs of the other row,
-directly over its own knob — no guessing whether a label belongs to the row
-above or below. The two filter knobs are labelled **LO** and **HI** and
-print their range at the ends of their arc ("20 … 400 Hz" and "1k … 20 kHz");
-the host parameter names stay "LOW CUT" / "HIGH CUT" because that is what a
-host's parameter list should say.
+The two filter knobs are labelled **LO** and **HI** and print their range at
+the ends of their arc ("20 … 400 Hz" and "1k … 20 kHz"); the host parameter
+names stay "LOW CUT" / "HIGH CUT" because that is what a host's parameter
+list should say. The slider is dragged or clicked anywhere on its travel on
+the desktop; in the modgui it is a film strip, so mod-ui drives it like its
+other widgets.
 
 The same code (`plugins/ConeZone/Artwork.hpp`) draws the desktop UI and the
 modgui, so they cannot drift. The wordmarks are baked outlines (Anton for the
@@ -205,10 +201,12 @@ site/                    website fragment (data only)
 * The low cut and high cut are 12 dB/octave Butterworth sections applied to
   the cab signal only (not to the dry path in the MIX blend), which is what
   makes MIX usable as a parallel amp/cab blend.
-* The AUTO input detection latches on the first ~30 ms of right-channel
-  signal and stays in stereo until the plugin is re-activated; a source that
-  is silent for its first seconds and then appears on the right only would
-  briefly be treated as mono. Use INPUT = STEREO in that case.
+* The input detection latches on the first block with right-channel signal
+  and stays in stereo until the plugin is re-activated; a source that is
+  silent on the right for its first moments is briefly treated as mono.
+* With a single IR loaded, the stereo law pans that IR instead of splitting a
+  pair: the slider moves it from the left to the right (constant power), with
+  the middle at −3 dB per side.
 * No IR deconvolution, no minimum-phase conversion, no automatic level
   matching of IRs: LEVEL is manual on purpose.
 * CPU numbers above are x86-64 (AVX2/FMA). A Raspberry Pi 4 with NEON is

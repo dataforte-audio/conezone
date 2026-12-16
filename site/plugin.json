@@ -3,7 +3,7 @@
   "schema_version": 1,
   "id": "conezone",
   "name": "Cone Zone",
-  "tagline": "An impulse-response cabinet loader: two mics, blended and placed, with a zero-latency SIMD convolver",
+  "tagline": "An impulse-response cabinet loader: two mics under one slider, with a zero-latency SIMD convolver",
   "status": "stable",
   "categories": [
     "amp-cab"
@@ -16,10 +16,10 @@
     "stereo"
   ],
   "features": [
-    "Two IR slots, blended and placed in the stereo field with constant-power panning",
+    "Two IR slots under one slider: a blend on a mono input, a fully spaced pair on a stereo one",
     "Zero-latency convolution: a 128-tap SIMD head plus a partitioned FFT tail",
     "12 dB/octave low cut and high cut, dry/wet mix and output trim",
-    "Mono or stereo input: a single input is copied to both outputs automatically",
+    "Mono or stereo input detected automatically: a single input is copied to both outputs",
     "IR files are LV2 file parameters, so mod-ui lists the device's IR folder and a pedalboard saves them",
     "0.24 % of one x86-64 core at 48 kHz with two 2048-tap IRs, filters engaged",
     "LV2 with modgui, VST3, CLAP and a standalone JACK app"
