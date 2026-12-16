@@ -47,6 +47,10 @@ Audio DSP is C++ (no Faust): the engine is framework-neutral and lives in
   `patch:writable`), so a pedalboard or a project saves and restores them
   with the board. A missing file is reported and the plugin keeps working
   with whatever is loaded.
+* **The face follows the files**: after a load the plugin flags the state
+  change, so the host forwards it to the UI and the brass tag prints the new
+  file name *without* having to close and reopen the window (the in-plugin
+  file dialog updates the tag directly).
 * **No IR loaded**: the plugin passes the (filtered) input through instead of
   going silent, so a board never loses the signal because a slot is empty.
 

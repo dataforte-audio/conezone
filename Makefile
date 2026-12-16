@@ -169,6 +169,7 @@ test-ui: ttl
 	  resize:640x1120 size:640x1120 shot:build/ui-shots/640x1120.png \
 	  click:160,507.5 expect:11=0 \
 	  click:88,330 expect:11=0 \
+	  state:ir_a=/tmp/conezone-tag-example.wav shot:build/ui-shots/tag-name.png \
 	  program:0,2 shot:build/ui-shots/preset.png
 
 test-modgui: build/render_modgui modgui

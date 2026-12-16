@@ -153,6 +153,11 @@ protected:
 
     void setState(const char* const key, const char* const value) override
     {
+        // updateStateValue() below calls us back; it only wants to flag the
+        // change for the host/UI, not to load the file twice
+        if (fNotifyingUi)
+            return;
+
         int slot = -1;
         if (std::strcmp(key, "ir_a") == 0)
             slot = 0;
@@ -161,15 +166,25 @@ protected:
         if (slot < 0)
             return;
 
-        if (value == nullptr || value[0] == '\0') {
+        const char* const path = value != nullptr ? value : "";
+        if (path[0] == '\0') {
             fEngine.unloadIR(slot);
-            return;
+        } else {
+            std::string err;
+            if (!fEngine.loadIR(slot, path, err))
+                d_stderr("Cone Zone: cannot load '%s' into slot %d: %s", path, slot + 1,
+                         err.c_str());
         }
 
-        std::string err;
-        if (!fEngine.loadIR(slot, value, err))
-            d_stderr("Cone Zone: cannot load '%s' into slot %c: %s", value,
-                     slot == 0 ? 'A' : 'B', err.c_str());
+        // DPF loads a patch:Set parameter on its worker but leaves telling the
+        // UI to the host, so a face that prints the file name (ours does) would
+        // stay stale until the UI is re-created. Flagging the change makes DPF
+        // put a patch:Set for this key on our events-out port, which hosts
+        // forward to their UI; the open dialog path already notifies the UI
+        // directly, and this is then simply repeated.
+        fNotifyingUi = true;
+        updateStateValue(key, path);
+        fNotifyingUi = false;
     }
 
     // ---- state ------------------------------------------------------------
@@ -239,6 +254,7 @@ protected:
 private:
     conezone::Engine fEngine;
     float fParams[kParamCount] = {};
+    bool fNotifyingUi = false;
 
     uint32_t blockSize() const noexcept
     {

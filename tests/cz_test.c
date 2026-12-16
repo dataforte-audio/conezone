@@ -179,6 +179,36 @@ static void seq_patch_set(const char* const uri, const char* const path)
     s->atom.size += evpad;
 }
 
+/* Does the output sequence carry a patch:Set whose property is `key`? The
+ * plugin flags a state change so the host can forward it to its UI. */
+static int out_state_set(const LV2_URID key)
+{
+    const AtomSequence* const s = (const AtomSequence*)seq_out;
+    if (s->atom.size <= 8)
+        return 0;
+
+    uint8_t* p = seq_out + sizeof(AtomSequence);
+    uint8_t* const end = seq_out + 8 + s->atom.size;
+    while (p + sizeof(AtomEvent) <= end) {
+        const AtomEvent* const e = (const AtomEvent*)p;
+        if (e->body.type == u_object) {
+            const uint8_t* q = p + sizeof(AtomEvent) + 8;      /* object body */
+            const uint8_t* const qend = q + e->body.size - 8;
+            while (q + 8 <= qend) {
+                const uint32_t key_ = *(const uint32_t*)q;
+                const Atom* const v = (const Atom*)(q + 8);
+                if (key_ == u_patch_property && v->type == u_urid &&
+                    *(const uint32_t*)(v + 1) == key)
+                    return 1;
+                q += 8 + 8 + ((v->size + 7u) & ~7u);
+            }
+        }
+        p += sizeof(AtomEvent) + e->body.size;
+        p = (uint8_t*)(((uintptr_t)p + 7u) & ~(uintptr_t)7u);
+    }
+    return 0;
+}
+
 /* ---------------------------------------------------------------------------
  * worker: run synchronously, like a host that flushes before processing */
 
@@ -323,15 +353,21 @@ static void make_ir(float* const h, const long n, const unsigned seed0)
     h[n - 3] += 0.2f;
 }
 
+static int g_last_notify = 0;
+
 static int load_slot(LV2_Handle h, const int slot, const char* const path)
 {
+    const char* const uri = slot == 0 ? "http://dataforte.net/plugins/conezone#ir_a"
+                                      : "http://dataforte.net/plugins/conezone#ir_b";
     seq_reset();
-    seq_patch_set(slot == 0 ? "http://dataforte.net/plugins/conezone#ir_a"
-                            : "http://dataforte.net/plugins/conezone#ir_b",
-                  path);
+    seq_patch_set(uri, path);
     for (uint32_t i = 0; i < 64; ++i)
         in_l[i] = in_r[i] = 0.0f;
     run_block_msg(h, 64);
+
+    /* the plugin must flag the change so the host forwards it to its UI */
+    seq_reset();
+    g_last_notify = out_state_set(host_map(NULL, uri));
     return 1;
 }
 
@@ -376,6 +412,7 @@ static void test_ir_reproduction(const double sr)
     defaults();
     LV2_Handle handle = open_plugin(sr);
     load_slot(handle, 0, path);
+    check(g_last_notify, "a loaded IR is reported back so the UI can refresh its tag");
 
     static float ol[BLOCK], orr[BLOCK];
     impulse_response(handle, (uint32_t)n, ol, orr);
@@ -647,6 +684,7 @@ static void test_other_rate_ir(const double sr)
     defaults();
     LV2_Handle handle = open_plugin(sr);
     load_slot(handle, 0, path);
+    check(g_last_notify, "a loaded IR is reported back so the UI can refresh its tag");
 
     static float ol[BLOCK], orr[BLOCK];
     impulse_response(handle, 700, ol, orr);

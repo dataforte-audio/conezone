@@ -21,6 +21,8 @@
  *   expect:PORT<op>V     check the last value the UI wrote to PORT,
  *                        op is one of < > = (=: within 1e-3)
  *   size:WxH             check the UI window size
+ *   state:KEY=PATH       deliver a patch:Set to the UI's atom port (a host
+ *                        forwarding a state change) and require a repaint
  *   program:BANK,PROG    select an LV2 program through the UI programs
  *                        interface and require the face to repaint
  *
@@ -77,6 +79,28 @@ host_port_index(void *h, const char *sym)
       return map_idx[i];
   return (uint32_t)-1;   /* LV2UI_INVALID_PORT_INDEX */
 }
+
+/* urid:unmap: DPF's UI turns the patch:Set property URID back into the state
+ * key with it, so a state delivered through the atom port reaches
+ * stateChanged() (which is how a host tells the face that a file changed). */
+static const char *
+host_unmap(void *h, uint32_t id)
+{
+  (void)h;
+  if (id == 0 || id > host_nuris)
+    return NULL;
+  return host_uris[id - 1];
+}
+
+typedef struct { void *handle; const char *(*unmap)(void *, uint32_t); } LV2_URID_Unmap;
+
+/* the minimal LV2 atom layout (see lv2/atom/atom.h); `Atom` itself is taken
+ * by Xlib */
+typedef struct { uint32_t size, type; } Lv2Atom;
+typedef struct { int64_t frames; Lv2Atom body; } Lv2AtomEvent;
+typedef struct { Lv2Atom atom; uint32_t unit, pad; } Lv2AtomSequence;
+typedef struct { uint32_t id, otype; } Lv2ObjectBody;
+typedef struct { uint32_t key, context; Lv2Atom value; } Lv2Property;
 
 static Display *dpy;
 static Window parent, child;
@@ -222,6 +246,8 @@ main(int argc, char **argv)
     first_cmd = 6;
   }
 
+  static LV2_URID_Unmap unmap = { NULL, host_unmap };
+  static LV2_Feature f_unmap = { "http://lv2plug.in/ns/ext/urid#unmap", &unmap };
   static LV2UI_Port_Map portmap = { NULL, host_port_index };
   static LV2_Feature f_portmap = { "http://lv2plug.in/ns/extensions/ui#portMap", &portmap };
   static LV2UI_Resize resize = { NULL, host_resize };
@@ -229,7 +255,8 @@ main(int argc, char **argv)
   static LV2_Feature f_resize = { "http://lv2plug.in/ns/extensions/ui#resize", &resize };
   f_parent.data = (void *)(uintptr_t)parent;
   const LV2_Feature *const *base = host_get_features(1024);
-  const LV2_Feature *features[] = { base[0], base[1], &f_parent, &f_resize, &f_portmap, NULL };
+  const LV2_Feature *features[] = { base[0], base[1], &f_parent, &f_resize, &f_portmap,
+                                   &f_unmap, NULL };
 
   LV2UI_Widget widget = NULL;
   ui = desc->instantiate(desc, argv[2], argv[3], write_fn, NULL, &widget, features);
@@ -274,6 +301,62 @@ main(int argc, char **argv)
       sscanf(c + 5, "%dx%d", &ew, &eh);
       snprintf(msg, sizeof msg, "UI size %dx%d (expected %dx%d)", w, h, ew, eh);
       check(w == ew && h == eh, msg);
+    } else if (!strncmp(c, "state:", 6)) {
+      /* state:KEY=PATH  deliver a patch:Set to the UI's atom port, the way a
+       * host forwards a state change to its UI. The face must repaint: the
+       * IR tags print the file name. */
+      char key[32] = { 0 }, path[192] = { 0 };
+      if (sscanf(c + 6, "%31[^=]=%191s", key, path) == 2) {
+        static uint8_t buf[512] __attribute__((aligned(8)));
+        const LV2_URID u_object = host_map(NULL, "http://lv2plug.in/ns/ext/atom#Object");
+        const LV2_URID u_path = host_map(NULL, "http://lv2plug.in/ns/ext/atom#Path");
+        const LV2_URID u_urid = host_map(NULL, "http://lv2plug.in/ns/ext/atom#URID");
+        const LV2_URID u_set = host_map(NULL, "http://lv2plug.in/ns/ext/patch#Set");
+        const LV2_URID u_prop = host_map(NULL, "http://lv2plug.in/ns/ext/patch#property");
+        const LV2_URID u_val = host_map(NULL, "http://lv2plug.in/ns/ext/patch#value");
+        const LV2_URID u_xfer = host_map(NULL, "http://lv2plug.in/ns/ext/atom#eventTransfer");
+        char uri[128];
+        snprintf(uri, sizeof uri, "http://dataforte.net/plugins/conezone#%s", key);
+        const LV2_URID key_urid = host_map(NULL, uri);
+
+        Lv2Atom *const atom = (Lv2Atom *)buf;
+        atom->type = u_object;
+        uint8_t *q = buf + sizeof(Lv2Atom);
+        Lv2ObjectBody *const body = (Lv2ObjectBody *)q;
+        body->id = 0;
+        body->otype = u_set;
+        q += sizeof(Lv2ObjectBody);
+        Lv2Property *const p1 = (Lv2Property *)q;
+        p1->key = u_prop;
+        p1->context = 0;
+        p1->value.size = 4;
+        p1->value.type = u_urid;
+        memcpy(q + sizeof(Lv2Property), &key_urid, 4);
+        memset(q + sizeof(Lv2Property) + 4, 0, 4);
+        q += sizeof(Lv2Property) + 8;
+        Lv2Property *const p2 = (Lv2Property *)q;
+        const uint32_t n = (uint32_t)strlen(path) + 1;
+        const uint32_t padded = (n + 7u) & ~7u;
+        p2->key = u_val;
+        p2->context = 0;
+        p2->value.size = n;
+        p2->value.type = u_path;
+        memcpy(q + sizeof(Lv2Property), path, n);
+        memset(q + sizeof(Lv2Property) + n, 0, padded - n);
+        q += sizeof(Lv2Property) + padded;
+        atom->size = (uint32_t)(q - (buf + sizeof(Lv2Atom)));
+
+        XImage *a = grab_child();
+        desc->port_event(ui, 0, (uint32_t)(sizeof(Lv2Atom) + atom->size),
+                         u_xfer, atom);
+        pump(300);
+        XImage *b = grab_child();
+        const int dd = img_diff(a, b);
+        snprintf(msg, sizeof msg, "state:%s repaints the face (%d pixels differ)", key, dd);
+        check(dd > 20, msg);
+        if (a) XDestroyImage(a);
+        if (b) XDestroyImage(b);
+      }
     } else if (!strncmp(c, "program:", 8)) {
       unsigned bank, prog;
       if (sscanf(c + 8, "%u,%u", &bank, &prog) == 2) {
