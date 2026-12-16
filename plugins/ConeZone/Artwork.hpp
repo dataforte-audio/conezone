@@ -76,9 +76,13 @@ enum { P_BLEND, P_POSITION, P_LOWCUT, P_HIGHCUT, P_MIX, P_LEVEL, P_INPUT,
 // backgrounds at fractional offsets with sub-pixel blur otherwise.
 // tools/render_modgui.cpp refuses to generate fractional positions.
 constexpr double KNOB_R = 24.0;
-constexpr double KX0 = 62.5, KX1 = 160.0, KX2 = 257.5;
-constexpr double ROW1_Y = 382.5, ROW2_Y = 452.5;
-constexpr double LABEL1_Y = 343.75, LABEL2_Y = 413.75;
+// Two rows, the second offset by half a step: every label sits in the gap
+// between the knobs of the other row, directly over its own knob.
+constexpr double KX[6]   = {  50.0, 137.5, 225.0,      // BLEND / POSITION / MIX
+                              93.75, 181.25, 268.75 }; // LOW CUT / HIGH CUT / LEVEL
+constexpr double KROW[6] = { 378.75, 378.75, 378.75,
+                             450.0, 450.0, 450.0 };
+constexpr double ROW1_LABEL_Y = 347.5, ROW2_LABEL_Y = 418.75;
 
 constexpr double IN_X = 262.5, IN_Y = 308.75;     // INPUT selector
 constexpr double LED_X = 42.5, LED_Y = 308.75;    // pilot jewel
@@ -96,12 +100,12 @@ constexpr Tag kTags[2] = {
 };
 
 constexpr Control kControls[] = {
-    { P_BLEND,    kKnob,       KX0, ROW1_Y, KNOB_R, 0, 0,   0, 10 },
-    { P_POSITION, kKnob,       KX1, ROW1_Y, KNOB_R, 0, 0,   0, 10 },
-    { P_MIX,      kKnob,       KX2, ROW1_Y, KNOB_R, 0, 0,   0, 10 },
-    { P_LOWCUT,   kKnob,       KX0, ROW2_Y, KNOB_R, 0, 0,   0, 10 },
-    { P_HIGHCUT,  kKnob,       KX1, ROW2_Y, KNOB_R, 0, 0,   0, 10 },
-    { P_LEVEL,    kKnob,       KX2, ROW2_Y, KNOB_R, 0, 0, -24, 12 },
+    { P_BLEND,    kKnob,       KX[0], KROW[0], KNOB_R, 0, 0,   0, 10 },
+    { P_POSITION, kKnob,       KX[1], KROW[1], KNOB_R, 0, 0,   0, 10 },
+    { P_MIX,      kKnob,       KX[2], KROW[2], KNOB_R, 0, 0,   0, 10 },
+    { P_LOWCUT,   kKnob,       KX[3], KROW[3], KNOB_R, 0, 0,   0, 10 },
+    { P_HIGHCUT,  kKnob,       KX[4], KROW[4], KNOB_R, 0, 0,   0, 10 },
+    { P_LEVEL,    kKnob,       KX[5], KROW[5], KNOB_R, 0, 0, -24, 12 },
     { P_INPUT,    kSelector,   IN_X, IN_Y,  12.0,  0, 0,   0, 2 },
     { P_BYPASS,   kFootswitch, FOOT_X, FOOT_Y, 18.0, 0, 0, 0, 1 },
 };
@@ -377,17 +381,43 @@ inline void plate(cairo_t* cr, double x, double y, double w, double h, double r)
         }
 }
 
-// brass badge with the band name
-inline void badge(cairo_t* cr, double cx, double cy, double w, double h)
+// The cabinet's logo plate, riveted to the grille cloth: brass frame, dark
+// engraved field, the name in Anton and the maker line in Bitcount.
+inline void logo(cairo_t* cr, double cx, double cy, double w, double h)
 {
     rounded_rect(cr, cx - w / 2, cy - h / 2, w, h, 3, 3, 3, 3);
     vgrad(cr, cy - h / 2, cy + h / 2,
-          { { 0.0, { 0.22, 0.16, 0.09 } }, { 0.5, { 0.12, 0.09, 0.05 } },
-            { 1.0, { 0.18, 0.13, 0.07 } } });
-    rounded_rect(cr, cx - w / 2 + 1.2, cy - h / 2 + 1.2, w - 2.4, h - 2.4, 2.4, 2.4, 2.4, 2.4);
-    set(cr, kGold, 0.5);
-    cairo_set_line_width(cr, 0.8);
+          { { 0.0, { 0.66, 0.55, 0.32 } }, { 0.35, { 0.82, 0.71, 0.44 } },
+            { 1.0, { 0.52, 0.42, 0.22 } } });
+    rounded_rect(cr, cx - w / 2 + 2.6, cy - h / 2 + 2.6, w - 5.2, h - 5.2, 1.8, 1.8, 1.8, 1.8);
+    vgrad(cr, cy - h / 2 + 2.6, cy + h / 2 - 2.6,
+          { { 0.0, { 0.20, 0.15, 0.08 } }, { 0.5, { 0.10, 0.075, 0.04 } },
+            { 1.0, { 0.16, 0.115, 0.06 } } });
+
+    // engraved name + maker, with a hairline rule between them (the wordmark
+    // helpers fill with the current source, so set it first)
+    set(cr, kCream, 0.92);
+    cz_brand::draw(cr, cx, cy - 1.0, h * 0.40);
+    set(cr, kGold, 0.45);
+    cairo_new_path(cr);
+    cairo_move_to(cr, cx - w * 0.28, cy + 5.0);
+    cairo_line_to(cr, cx + w * 0.28, cy + 5.0);
+    cairo_set_line_width(cr, 0.5);
     cairo_stroke(cr);
+    set(cr, kGold, 0.72);
+    cz_maker::draw(cr, cx, cy + h * 0.36, h * 0.17);
+
+    // rivets
+    for (int i = 0; i < 2; ++i) {
+        const double rx = cx + (i == 0 ? -w / 2 + 7.0 : w / 2 - 7.0);
+        for (int j = 0; j < 2; ++j) {
+            const double ry = cy + (j == 0 ? -h / 2 + 7.0 : h / 2 - 7.0);
+            cairo_new_path(cr);
+            cairo_arc(cr, rx, ry, 2.4, 0, 2 * M_PI);
+            radial_fill(cr, rx - 0.7, ry - 0.9, 0.2, 2.6,
+                        { 0.96, 0.93, 0.82 }, 1.0, { 0.33, 0.25, 0.11 }, 1.0);
+        }
+    }
     cairo_new_path(cr);
 }
 
@@ -673,32 +703,32 @@ inline void draw(cairo_t* cr, const State& s, unsigned layers = kLayerAll)
             cairo_fill(cr);
         }
 
-        // grille opening (the baffle)
+        // grille opening (the baffle), full height down to the control plate
         cairo_new_path(cr);
-        rounded_rect(cr, 14, 76, W - 28, 226, 4, 4, 4, 4);
-        cloth(cr, 14, 76, W - 28, 226);
+        rounded_rect(cr, 12, 46, W - 24, 256, 4, 4, 4, 4);
+        cloth(cr, 12, 46, W - 24, 256);
 
         // the two cones, seen through the cloth
-        cone(cr, 98.0, 170.0, 62.0, 1.0);
-        cone(cr, 222.0, 170.0, 62.0, 1.0);
+        cone(cr, 98.0, 178.0, 62.0, 1.0);
+        cone(cr, 222.0, 178.0, 62.0, 1.0);
 
         // centre brace of the baffle
         cairo_new_path(cr);
-        cairo_rectangle(cr, W / 2 - 5, 76, 10, 226);
+        cairo_rectangle(cr, W / 2 - 5, 46, 10, 256);
         set(cr, { 0.02, 0.02, 0.02 }, 0.55);
         cairo_fill(cr);
         cairo_new_path(cr);
-        cairo_rectangle(cr, W / 2 - 5, 76, 2, 226);
+        cairo_rectangle(cr, W / 2 - 5, 46, 2, 256);
         set(cr, { 1, 1, 1 }, 0.06);
         cairo_fill(cr);
 
         // baffle frame shadow and piping
         cairo_new_path(cr);
-        rounded_rect(cr, 14, 76, W - 28, 226, 4, 4, 4, 4);
+        rounded_rect(cr, 12, 46, W - 24, 256, 4, 4, 4, 4);
         set(cr, { 0, 0, 0 }, 0.55);
         cairo_set_line_width(cr, 3.0);
         cairo_stroke(cr);
-        rounded_rect(cr, 12.5, 74.5, W - 25, 229, 5, 5, 5, 5);
+        rounded_rect(cr, 10.5, 44.5, W - 21, 259, 5, 5, 5, 5);
         set(cr, kGold, 0.28);
         cairo_set_line_width(cr, 1.0);
         cairo_stroke(cr);
@@ -710,11 +740,8 @@ inline void draw(cairo_t* cr, const State& s, unsigned layers = kLayerAll)
         corner(cr, 6.0, H - 6.0, 1, -1);
         corner(cr, W - 6.0, H - 6.0, -1, -1);
 
-        // badge
-        badge(cr, W / 2, 44.0, 178.0, 32.0);
-        cz_brand::draw(cr, W / 2, 58.0, 22.0);
-        text(cr, "IMPULSE RESPONSE CABINET", W / 2, 68.5, 6.4, kGold, kCenter, false,
-             "DejaVu Sans", W - 60.0);
+        // the cabinet's logo plate, riveted to the cloth
+        logo(cr, W / 2, 88.0, 166.0, 44.0);
 
         // IR tags
         for (const Tag& t : kTags)
@@ -724,20 +751,20 @@ inline void draw(cairo_t* cr, const State& s, unsigned layers = kLayerAll)
         // on the cloth first
         for (int i = 5; i >= 1; --i) {
             cairo_new_path(cr);
-            rounded_rect(cr, 22.0 - i * 0.8, 290.0 - i * 0.6 + 2.0,
-                         W - 44.0 + i * 1.6, 198.0 + i * 1.2, 6.0 + i, 6.0 + i, 6.0 + i, 6.0 + i);
+            rounded_rect(cr, 20.0 - i * 0.8, 290.0 - i * 0.6 + 2.0,
+                         W - 40.0 + i * 1.6, 198.0 + i * 1.2, 6.0 + i, 6.0 + i, 6.0 + i, 6.0 + i);
             set(cr, { 0, 0, 0 }, 0.055);
             cairo_fill(cr);
         }
-        plate(cr, 22.0, 290.0, W - 44.0, 198.0, 6.0);
+        plate(cr, 20.0, 290.0, W - 40.0, 198.0, 6.0);
 
         static const char* const labels[6] = { "BLEND", "POSITION", "MIX",
                                                "LOW CUT", "HIGH CUT", "LEVEL" };
         for (int i = 0; i < 6; ++i) {
             const Control& c = kControls[i];
-            const bool row2 = i >= 3;
-            text(cr, labels[i], c.x, (row2 ? LABEL2_Y : LABEL1_Y) + 2.0, 7.2,
-                 { 0.17, 0.17, 0.18 }, kCenter, true, "DejaVu Sans Condensed", 72.0);
+            const double ly = (i < 3) ? ROW1_LABEL_Y : ROW2_LABEL_Y;
+            text(cr, labels[i], c.x, ly + 2.0, 7.2, { 0.17, 0.17, 0.18 }, kCenter, true,
+                 "DejaVu Sans Condensed", 72.0);
             ticks(cr, c.x, c.y, KNOB_R, { 0.16, 0.16, 0.17 }, 11, 0.75);
         }
 
@@ -749,11 +776,8 @@ inline void draw(cairo_t* cr, const State& s, unsigned layers = kLayerAll)
             text(cr, in_leg[i], IN_X + (i - 1) * 10.0, IN_Y + 13.0, 5.6,
                  { 0.20, 0.20, 0.21 }, kCenter, true, "DejaVu Sans", 10.0);
 
-        // footswitch and maker line
+        // footswitch
         footswitch(cr, FOOT_X, FOOT_Y);
-        set(cr, kCream, 0.72);
-        cz_maker::draw(cr, W / 2, 553.0, 9.5);
-        cairo_new_path(cr);
 
         // room light from above and a vignette at the edges
         cairo_new_path(cr);

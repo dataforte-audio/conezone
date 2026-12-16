@@ -151,9 +151,9 @@ test-ui: ttl
 	  $(CURDIR)/$(BUNDLE)/ 320x560 portmap:lv2_enabled=13 \
 	  size:320x560 shot:build/ui-shots/default.png \
 	  set:6=0 set:7=10 set:8=0 set:9=10 set:10=10 set:11=0 set:12=0 set:13=0 shot:build/ui-shots/host-values.png \
-	  drag:62.5,382.5,-60 expect:6\>0 \
-	  wheel:160,382.5,-5 expect:7\<10 \
-	  dclick:160,382.5 expect:7=5 \
+	  drag:50,378.75,-60 expect:6\>0 \
+	  wheel:137.5,378.75,-5 expect:7\<10 \
+	  dclick:137.5,378.75 expect:7=5 \
 	  click:262.5,308.75 expect:12=1 \
 	  click:262.5,308.75 expect:12=2 \
 	  click:262.5,308.75 expect:12=0 \

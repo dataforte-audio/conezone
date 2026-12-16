@@ -133,13 +133,19 @@ No artist settings are published for an IR loader, so none are invented here.
 ## The face
 
 *The Cabinet*: one scene over the whole enclosure. A 2x12 baffle in black
-tolex with salt-and-pepper grille cloth, the two cones showing through it,
-metal corner caps and a brass **CONE ZONE** badge. The impulse responses sit
-on two riveted brass tags above the controls (click one on the desktop UI to
-open the file dialog); the six knobs and the three-way INPUT switch are
-mounted on a brushed-steel plate bolted across the lower grille, with the
-amber jewel lamp at its left and the chrome stomp switch in the frame below.
-The maker line is stencilled under the plate.
+tolex with salt-and-pepper grille cloth and the two cones showing through
+it, with metal corner caps on the frame. The name and the maker sit on a
+brass logo plate riveted to the cloth, as a cabinet's badge does. The
+impulse responses live on two riveted brass tags above the controls (click
+one on the desktop UI to open the file dialog); the six knobs and the
+three-way INPUT switch are mounted on a brushed-steel plate bolted across
+the lower grille, with the amber jewel lamp at its left and the chrome stomp
+switch in the frame below.
+
+The knobs are laid out in two rows the second of which is offset by half a
+step, so each label sits in the gap between the knobs of the other row,
+directly over its own knob — no guessing whether a label belongs to the row
+above or below.
 
 The same code (`plugins/ConeZone/Artwork.hpp`) draws the desktop UI and the
 modgui, so they cannot drift. The wordmarks are baked outlines (Anton for the
