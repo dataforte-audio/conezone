@@ -154,9 +154,9 @@ test-ui: ttl
 	  drag:50,378.75,-60 expect:6\>0 \
 	  wheel:137.5,378.75,-5 expect:7\<10 \
 	  dclick:137.5,378.75 expect:7=5 \
-	  click:262.5,308.75 expect:12=1 \
-	  click:262.5,308.75 expect:12=2 \
-	  click:262.5,308.75 expect:12=0 \
+	  click:220,522.5 expect:12=1 \
+	  click:220,522.5 expect:12=2 \
+	  click:220,522.5 expect:12=0 \
 	  click:160,522.5 expect:13=1 \
 	  resize:640x1120 size:640x1120 shot:build/ui-shots/640x1120.png \
 	  click:160,522.5 expect:13=0 \

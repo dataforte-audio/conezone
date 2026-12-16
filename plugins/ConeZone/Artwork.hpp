@@ -84,9 +84,10 @@ constexpr double KROW[6] = { 378.75, 378.75, 378.75,
                              450.0, 450.0, 450.0 };
 constexpr double ROW1_LABEL_Y = 347.5, ROW2_LABEL_Y = 418.75;
 
-constexpr double IN_X = 262.5, IN_Y = 308.75;     // INPUT selector
-constexpr double LED_X = 42.5, LED_Y = 308.75;    // pilot jewel
+// Bottom row of the case: pilot jewel, bypass switch, INPUT selector
 constexpr double FOOT_X = 160.0, FOOT_Y = 522.5;
+constexpr double LED_X = 100.0, LED_Y = 522.5;
+constexpr double IN_X = 220.0, IN_Y = 522.5;
 
 // IR tags (not parameters: they open a file dialog)
 struct Tag {
@@ -95,8 +96,8 @@ struct Tag {
     double x, y, w, h;
 };
 constexpr Tag kTags[2] = {
-    { "ir_a", "IR A",  88.0, 274.0, 104.0, 30.0 },
-    { "ir_b", "IR B", 232.0, 274.0, 104.0, 30.0 },
+    { "ir_a", "IR A",  88.0, 296.0, 104.0, 30.0 },
+    { "ir_b", "IR B", 232.0, 296.0, 104.0, 30.0 },
 };
 
 constexpr Control kControls[] = {
@@ -673,32 +674,32 @@ inline void draw(cairo_t* cr, const State& s, unsigned layers = kLayerAll)
         }
 
         // grille opening (the baffle): flush to the cabinet's top edge and
-        // down to the control plate
+        // down behind the control plate
         cairo_new_path(cr);
-        rounded_rect(cr, 12, 8, W - 24, 294, 4, 4, 4, 4);
-        cloth(cr, 12, 8, W - 24, 294);
+        rounded_rect(cr, 12, 8, W - 24, 336, 4, 4, 4, 4);
+        cloth(cr, 12, 8, W - 24, 336);
 
         // the two cones, seen through the cloth
-        cone(cr, 98.0, 196.0, 62.0, 1.0);
-        cone(cr, 222.0, 196.0, 62.0, 1.0);
+        cone(cr, 98.0, 200.0, 62.0, 1.0);
+        cone(cr, 222.0, 200.0, 62.0, 1.0);
 
         // centre brace of the baffle
         cairo_new_path(cr);
-        cairo_rectangle(cr, W / 2 - 5, 8, 10, 294);
+        cairo_rectangle(cr, W / 2 - 5, 8, 10, 336);
         set(cr, { 0.02, 0.02, 0.02 }, 0.55);
         cairo_fill(cr);
         cairo_new_path(cr);
-        cairo_rectangle(cr, W / 2 - 5, 8, 2, 294);
+        cairo_rectangle(cr, W / 2 - 5, 8, 2, 336);
         set(cr, { 1, 1, 1 }, 0.06);
         cairo_fill(cr);
 
         // baffle frame shadow and piping
         cairo_new_path(cr);
-        rounded_rect(cr, 12, 8, W - 24, 294, 4, 4, 4, 4);
+        rounded_rect(cr, 12, 8, W - 24, 336, 4, 4, 4, 4);
         set(cr, { 0, 0, 0 }, 0.55);
         cairo_set_line_width(cr, 3.0);
         cairo_stroke(cr);
-        rounded_rect(cr, 10.5, 6.5, W - 21, 297, 5, 5, 5, 5);
+        rounded_rect(cr, 10.5, 6.5, W - 21, 339, 5, 5, 5, 5);
         set(cr, kGold, 0.28);
         cairo_set_line_width(cr, 1.0);
         cairo_stroke(cr);
@@ -715,12 +716,12 @@ inline void draw(cairo_t* cr, const State& s, unsigned layers = kLayerAll)
         // on the cloth first
         for (int i = 5; i >= 1; --i) {
             cairo_new_path(cr);
-            rounded_rect(cr, 20.0 - i * 0.8, 290.0 - i * 0.6 + 2.0,
-                         W - 40.0 + i * 1.6, 198.0 + i * 1.2, 6.0 + i, 6.0 + i, 6.0 + i, 6.0 + i);
+            rounded_rect(cr, 20.0 - i * 0.8, 332.0 - i * 0.6 + 2.0,
+                         W - 40.0 + i * 1.6, 154.0 + i * 1.2, 6.0 + i, 6.0 + i, 6.0 + i, 6.0 + i);
             set(cr, { 0, 0, 0 }, 0.055);
             cairo_fill(cr);
         }
-        plate(cr, 20.0, 290.0, W - 40.0, 198.0, 6.0);
+        plate(cr, 20.0, 332.0, W - 40.0, 154.0, 6.0);
 
         static const char* const labels[6] = { "BLEND", "POSITION", "MIX",
                                                "LOW CUT", "HIGH CUT", "LEVEL" };
@@ -732,13 +733,13 @@ inline void draw(cairo_t* cr, const State& s, unsigned layers = kLayerAll)
             ticks(cr, c.x, c.y, KNOB_R, { 0.16, 0.16, 0.17 }, 11, 0.75);
         }
 
-        // INPUT captions and legends
-        text(cr, "INPUT", IN_X - 24.0, IN_Y + 2.6, 6.4, { 0.17, 0.17, 0.18 }, kRight, true,
+        // INPUT caption and legends (bottom row of the case)
+        text(cr, "INPUT", IN_X, IN_Y - 13.0, 6.2, kCream, kCenter, true,
              "DejaVu Sans Condensed", 44.0);
         static const char* const in_leg[3] = { "A", "M", "S" };
         for (int i = 0; i < 3; ++i)
             text(cr, in_leg[i], IN_X + (i - 1) * 10.0, IN_Y + 13.0, 5.6,
-                 { 0.20, 0.20, 0.21 }, kCenter, true, "DejaVu Sans", 10.0);
+                 kCream, kCenter, true, "DejaVu Sans", 10.0);
 
         // footswitch
         footswitch(cr, FOOT_X, FOOT_Y);

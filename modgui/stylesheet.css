@@ -7,8 +7,8 @@
 .cz-pedal .cz-lowcut { left: 45px; top: 330px; width: 60px; height: 60px; background-image: url(/resources/knob.png{{{ns}}}); background-repeat: no-repeat; background-size: 3660px 60px; }
 .cz-pedal .cz-highcut { left: 115px; top: 330px; width: 60px; height: 60px; background-image: url(/resources/knob.png{{{ns}}}); background-repeat: no-repeat; background-size: 3660px 60px; }
 .cz-pedal .cz-level { left: 185px; top: 330px; width: 60px; height: 60px; background-image: url(/resources/knob.png{{{ns}}}); background-repeat: no-repeat; background-size: 3660px 60px; }
-.cz-pedal .cz-switch { left: 195px; top: 232px; width: 30px; height: 30px; background-image: url(/resources/switch.png{{{ns}}}); background-repeat: no-repeat; background-size: 90px 30px; }
-.mod-pedal.cz-pedal .cz-led { left: 14px; top: 227px; width: 40px; height: 40px; background-image: url(/resources/led.png{{{ns}}}); background-repeat: no-repeat; background-size: 80px 40px; background-position: 0px 0px; }
+.cz-pedal .cz-switch { left: 161px; top: 403px; width: 30px; height: 30px; background-image: url(/resources/switch.png{{{ns}}}); background-repeat: no-repeat; background-size: 90px 30px; }
+.mod-pedal.cz-pedal .cz-led { left: 60px; top: 398px; width: 40px; height: 40px; background-image: url(/resources/led.png{{{ns}}}); background-repeat: no-repeat; background-size: 80px 40px; background-position: 0px 0px; }
 .mod-pedal.cz-pedal .cz-led.off { background-position: 0px 0px; }
 .mod-pedal.cz-pedal .cz-led.on { background-position: -40px 0px; }
 .cz-pedal .cz-foot { left: 108px; top: 398px; width: 40px; height: 40px; border-radius: 50%; }

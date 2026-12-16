@@ -137,10 +137,10 @@ salt-and-pepper grille cloth, flush to the top of the case, with the two
 cones showing through it. The name and the maker sit on a brass logo plate
 riveted to the cloth, as a cabinet's badge does. The
 impulse responses live on two riveted brass tags above the controls (click
-one on the desktop UI to open the file dialog); the six knobs and the
-three-way INPUT switch are mounted on a brushed-steel plate bolted across
-the lower grille, with the amber jewel lamp at its left and the chrome stomp
-switch in the frame below.
+one on the desktop UI to open the file dialog); the six knobs are mounted on
+a brushed-steel plate bolted across the lower grille — only as tall as the
+two knob rows — and the case's bottom rail carries the amber jewel lamp, the
+chrome stomp switch and the three-way INPUT selector.
 
 The knobs are laid out in two rows the second of which is offset by half a
 step, so each label sits in the gap between the knobs of the other row,
