@@ -132,10 +132,10 @@ No artist settings are published for an IR loader, so none are invented here.
 
 ## The face
 
-*The Cabinet*: one scene over the whole enclosure. A 2x12 baffle in black
-tolex with salt-and-pepper grille cloth and the two cones showing through
-it, with metal corner caps on the frame. The name and the maker sit on a
-brass logo plate riveted to the cloth, as a cabinet's badge does. The
+*The Cabinet*: one scene over the whole enclosure. A 2x12 baffle in
+salt-and-pepper grille cloth, flush to the top of the case, with the two
+cones showing through it. The name and the maker sit on a brass logo plate
+riveted to the cloth, as a cabinet's badge does. The
 impulse responses live on two riveted brass tags above the controls (click
 one on the desktop UI to open the file dialog); the six knobs and the
 three-way INPUT switch are mounted on a brushed-steel plate bolted across

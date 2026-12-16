@@ -459,37 +459,6 @@ inline void tag(cairo_t* cr, double cx, double cy, double w, double h,
     }
 }
 
-// a metal corner cap of the cabinet
-inline void corner(cairo_t* cr, double x, double y, int sx, int sy)
-{
-    cairo_save(cr);
-    cairo_translate(cr, x, y);
-    cairo_scale(cr, sx, sy);
-    cairo_new_path(cr);
-    cairo_move_to(cr, 0, 22);
-    cairo_curve_to(cr, 0, 9, 9, 0, 22, 0);
-    cairo_line_to(cr, 34, 0);
-    cairo_line_to(cr, 34, 8);
-    cairo_line_to(cr, 8, 8);
-    cairo_line_to(cr, 8, 34);
-    cairo_line_to(cr, 0, 34);
-    cairo_close_path(cr);
-    vgrad(cr, 0, 34, { { 0.0, { 0.80, 0.80, 0.79 } }, { 1.0, { 0.32, 0.33, 0.34 } } });
-    cairo_set_line_width(cr, 0.8);
-    set(cr, { 0.12, 0.12, 0.13 }, 0.9);
-    cairo_stroke_preserve(cr);
-    cairo_fill(cr);
-    cairo_new_path(cr);
-    for (int i = 0; i < 2; ++i) {
-        cairo_new_path(cr);
-        cairo_arc(cr, 15.0 + i * 11.0, 15.0, 1.6, 0, 2 * M_PI);
-        set(cr, { 0.22, 0.22, 0.23 }, 0.9);
-        cairo_fill(cr);
-    }
-    cairo_restore(cr);
-    cairo_new_path(cr);
-}
-
 // ---- controls --------------------------------------------------------
 
 // black bakelite knob with a chrome skirt and a cream pointer
@@ -703,45 +672,40 @@ inline void draw(cairo_t* cr, const State& s, unsigned layers = kLayerAll)
             cairo_fill(cr);
         }
 
-        // grille opening (the baffle), full height down to the control plate
+        // grille opening (the baffle): flush to the cabinet's top edge and
+        // down to the control plate
         cairo_new_path(cr);
-        rounded_rect(cr, 12, 46, W - 24, 256, 4, 4, 4, 4);
-        cloth(cr, 12, 46, W - 24, 256);
+        rounded_rect(cr, 12, 8, W - 24, 294, 4, 4, 4, 4);
+        cloth(cr, 12, 8, W - 24, 294);
 
         // the two cones, seen through the cloth
-        cone(cr, 98.0, 178.0, 62.0, 1.0);
-        cone(cr, 222.0, 178.0, 62.0, 1.0);
+        cone(cr, 98.0, 196.0, 62.0, 1.0);
+        cone(cr, 222.0, 196.0, 62.0, 1.0);
 
         // centre brace of the baffle
         cairo_new_path(cr);
-        cairo_rectangle(cr, W / 2 - 5, 46, 10, 256);
+        cairo_rectangle(cr, W / 2 - 5, 8, 10, 294);
         set(cr, { 0.02, 0.02, 0.02 }, 0.55);
         cairo_fill(cr);
         cairo_new_path(cr);
-        cairo_rectangle(cr, W / 2 - 5, 46, 2, 256);
+        cairo_rectangle(cr, W / 2 - 5, 8, 2, 294);
         set(cr, { 1, 1, 1 }, 0.06);
         cairo_fill(cr);
 
         // baffle frame shadow and piping
         cairo_new_path(cr);
-        rounded_rect(cr, 12, 46, W - 24, 256, 4, 4, 4, 4);
+        rounded_rect(cr, 12, 8, W - 24, 294, 4, 4, 4, 4);
         set(cr, { 0, 0, 0 }, 0.55);
         cairo_set_line_width(cr, 3.0);
         cairo_stroke(cr);
-        rounded_rect(cr, 10.5, 44.5, W - 21, 259, 5, 5, 5, 5);
+        rounded_rect(cr, 10.5, 6.5, W - 21, 297, 5, 5, 5, 5);
         set(cr, kGold, 0.28);
         cairo_set_line_width(cr, 1.0);
         cairo_stroke(cr);
         cairo_new_path(cr);
 
-        // metal corners on the cabinet's own corners
-        corner(cr, 6.0, 6.0, 1, 1);
-        corner(cr, W - 6.0, 6.0, -1, 1);
-        corner(cr, 6.0, H - 6.0, 1, -1);
-        corner(cr, W - 6.0, H - 6.0, -1, -1);
-
         // the cabinet's logo plate, riveted to the cloth
-        logo(cr, W / 2, 88.0, 166.0, 44.0);
+        logo(cr, W / 2, 64.0, 166.0, 44.0);
 
         // IR tags
         for (const Tag& t : kTags)
