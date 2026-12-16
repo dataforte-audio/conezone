@@ -134,8 +134,10 @@ No artist settings are published for an IR loader, so none are invented here.
 
 *The Cabinet*: one scene over the whole enclosure. A 2x12 baffle in
 salt-and-pepper grille cloth, flush to the top of the case, with the two
-cones showing through it. The name and the maker sit on a brass logo plate
-riveted to the cloth, as a cabinet's badge does. The
+cones showing through it as a separated pair (a real cabinet's centre brace
+sits behind the cloth and is invisible, so it is not drawn). The name and
+the maker sit on a brass logo plate riveted to the cloth, as a cabinet's
+badge does. The
 impulse responses live on two riveted brass tags above the controls (click
 one on the desktop UI to open the file dialog); the six knobs are mounted on
 a brushed-steel plate bolted across the lower grille — only as tall as the
@@ -145,7 +147,10 @@ chrome stomp switch and the three-way INPUT selector.
 The knobs are laid out in two rows the second of which is offset by half a
 step, so each label sits in the gap between the knobs of the other row,
 directly over its own knob — no guessing whether a label belongs to the row
-above or below.
+above or below. The two filter knobs are labelled **LO** and **HI** and
+print their range at the ends of their arc ("20 … 400 Hz" and "1k … 20 kHz");
+the host parameter names stay "LOW CUT" / "HIGH CUT" because that is what a
+host's parameter list should say.
 
 The same code (`plugins/ConeZone/Artwork.hpp`) draws the desktop UI and the
 modgui, so they cannot drift. The wordmarks are baked outlines (Anton for the

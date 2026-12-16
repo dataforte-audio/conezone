@@ -226,6 +226,16 @@ inline double knob_angle(double norm)
     return (deg - 90.0) * M_PI / 180.0;
 }
 
+// A small label just outside the arc of a knob: norm 0 = the CCW end,
+// 1 = the CW end.
+inline void arc_label(cairo_t* cr, double cx, double cy, double r, double norm,
+                      const char* s, const RGB& c, double size)
+{
+    const double a = knob_angle(norm);
+    text(cr, s, cx + std::cos(a) * (r + 9.5), cy + std::sin(a) * (r + 10.5) + 1.8,
+         size, c, kCenter, true, "DejaVu Sans Condensed", 0.0);
+}
+
 inline void ticks(cairo_t* cr, double cx, double cy, double r, const RGB& c,
                   int n = 11, double a = 0.55)
 {
@@ -679,19 +689,10 @@ inline void draw(cairo_t* cr, const State& s, unsigned layers = kLayerAll)
         rounded_rect(cr, 12, 8, W - 24, 336, 4, 4, 4, 4);
         cloth(cr, 12, 8, W - 24, 336);
 
-        // the two cones, seen through the cloth
-        cone(cr, 98.0, 200.0, 62.0, 1.0);
-        cone(cr, 222.0, 200.0, 62.0, 1.0);
-
-        // centre brace of the baffle
-        cairo_new_path(cr);
-        cairo_rectangle(cr, W / 2 - 5, 8, 10, 336);
-        set(cr, { 0.02, 0.02, 0.02 }, 0.55);
-        cairo_fill(cr);
-        cairo_new_path(cr);
-        cairo_rectangle(cr, W / 2 - 5, 8, 2, 336);
-        set(cr, { 1, 1, 1 }, 0.06);
-        cairo_fill(cr);
+        // the two cones, seen through the cloth (the baffle's centre brace is
+        // behind the cloth and invisible on a real cabinet, so it is not drawn)
+        cone(cr, 84.0, 200.0, 62.0, 1.0);
+        cone(cr, 236.0, 200.0, 62.0, 1.0);
 
         // baffle frame shadow and piping
         cairo_new_path(cr);
@@ -724,7 +725,7 @@ inline void draw(cairo_t* cr, const State& s, unsigned layers = kLayerAll)
         plate(cr, 20.0, 332.0, W - 40.0, 154.0, 6.0);
 
         static const char* const labels[6] = { "BLEND", "POSITION", "MIX",
-                                               "LOW CUT", "HIGH CUT", "LEVEL" };
+                                               "LO", "HI", "LEVEL" };
         for (int i = 0; i < 6; ++i) {
             const Control& c = kControls[i];
             const double ly = (i < 3) ? ROW1_LABEL_Y : ROW2_LABEL_Y;
@@ -732,6 +733,16 @@ inline void draw(cairo_t* cr, const State& s, unsigned layers = kLayerAll)
                  "DejaVu Sans Condensed", 72.0);
             ticks(cr, c.x, c.y, KNOB_R, { 0.16, 0.16, 0.17 }, 11, 0.75);
         }
+
+        // the two filters show their frequency at the ends of the arc
+        arc_label(cr, kControls[3].x, kControls[3].y, KNOB_R, 0.0, "20",
+                  { 0.18, 0.18, 0.19 }, 5.2);
+        arc_label(cr, kControls[3].x, kControls[3].y, KNOB_R, 1.0, "400 Hz",
+                  { 0.18, 0.18, 0.19 }, 5.2);
+        arc_label(cr, kControls[4].x, kControls[4].y, KNOB_R, 0.0, "1k",
+                  { 0.18, 0.18, 0.19 }, 5.2);
+        arc_label(cr, kControls[4].x, kControls[4].y, KNOB_R, 1.0, "20 kHz",
+                  { 0.18, 0.18, 0.19 }, 5.2);
 
         // INPUT caption and legends (bottom row of the case)
         text(cr, "INPUT", IN_X, IN_Y - 13.0, 6.2, kCream, kCenter, true,
